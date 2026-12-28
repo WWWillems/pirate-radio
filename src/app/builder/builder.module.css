@@ -83,6 +83,16 @@
   font-weight: 500;
 }
 
+.header .primary {
+  background: var(--accent);
+  color: #2b2030;
+  font-weight: 600;
+}
+
+.app .primary:disabled {
+  color: #2b2030;
+}
+
 .total,
 .startTime,
 .clipLabel span,
@@ -99,6 +109,70 @@
 .warning {
   padding: 10px 20px;
   background: #5a2f36;
+}
+
+.renderBar {
+  display: flex;
+  align-items: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  padding: 10px 20px;
+  background: var(--raised);
+}
+
+.renderBar[data-status="failed"] {
+  background: #5a2f36;
+}
+
+.renderBar progress {
+  flex: 1 1 160px;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--line);
+}
+
+.renderBar progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.renderBar progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.renderBar progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.renderBar audio {
+  flex: 1 1 260px;
+  height: 36px;
+}
+
+.renderBar button,
+.renderBar a {
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.voices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 6px 16px 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.voices select {
+  margin-left: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--ink);
 }
 
 .tabs {
@@ -201,6 +275,23 @@
 
 .clip[data-selected="true"] {
   background: color-mix(in srgb, var(--tone) 38%, var(--bg));
+}
+
+.clip[data-busy="true"] .wave {
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clip[data-busy="true"] .wave {
+    animation: none;
+    opacity: 0.4;
+  }
 }
 
 .clip[data-dragged="true"],

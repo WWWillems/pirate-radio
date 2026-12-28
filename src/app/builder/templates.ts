@@ -100,7 +100,10 @@ export const TEMPLATE_SECTIONS: { title: string; items: Item[] }[] = [
   { title: "Sets", items: [interview(), adBreak()] },
 ];
 
-export const STARTERS: { name: string; create: () => Episode }[] = [
+export const STARTERS: {
+  name: string;
+  create: () => Pick<Episode, "title" | "items">;
+}[] = [
   {
     name: "Morning show",
     create: () => ({

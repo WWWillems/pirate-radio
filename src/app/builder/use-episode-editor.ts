@@ -6,7 +6,11 @@ const EPISODE_KEY = "pirate-radio:episode";
 const TEMPLATES_KEY = "pirate-radio:templates";
 const MAX_UNDO = 100;
 
-const EMPTY_EPISODE: Episode = { title: "Untitled episode", items: [] };
+const EMPTY_EPISODE: Episode = {
+  title: "Untitled episode",
+  voices: { host: "alloy", guest: "nova" },
+  items: [],
+};
 
 type State = {
   episode: Episode;

@@ -11,23 +11,28 @@ import {
   getStepTarget,
   type Item,
   insertItem,
+  isEstimate,
   moveItem,
   removeItem,
   type Target,
   updateItem,
 } from "./episode";
+import { RenderBar } from "./render-bar";
 import { ScriptView } from "./script-view";
 import { TemplateList } from "./template-list";
 import { STARTERS } from "./templates";
 import { Timeline } from "./timeline";
 import { useBlockDrag } from "./use-block-drag";
 import { useEpisodeEditor } from "./use-episode-editor";
+import { useRender } from "./use-render";
 
 export function EpisodeBuilder() {
   const editor = useEpisodeEditor();
   const { episode, selectedId, templates, setTemplates, change, select } =
     editor;
   const { items } = episode;
+  const render = useRender(episode);
+  const { measure } = render;
   // Small screens show one panel at a time.
   const [panel, setPanel] = useState<"timeline" | "script">("timeline");
 
@@ -86,7 +91,8 @@ export function EpisodeBuilder() {
     });
   };
 
-  const total = items.reduce((sum, item) => sum + getSeconds(item), 0);
+  const total = items.reduce((sum, item) => sum + getSeconds(item, measure), 0);
+  const estimated = items.some((item) => isEstimate(item, measure));
 
   return (
     <main className={styles.app} data-dragging={drag !== null}>
@@ -105,7 +111,10 @@ export function EpisodeBuilder() {
             }}
           />
         </h1>
-        <span className={styles.total}>about {formatTime(total)}</span>
+        <span className={styles.total}>
+          {estimated && "about "}
+          {formatTime(total)}
+        </span>
         <button type="button" disabled={!editor.canUndo} onClick={editor.undo}>
           Undo
         </button>
@@ -114,14 +123,27 @@ export function EpisodeBuilder() {
           disabled={items.length === 0}
           onClick={() =>
             change({
-              update: () => ({ title: "Untitled episode", items: [] }),
+              update: (current) => ({
+                ...current,
+                title: "Untitled episode",
+                items: [],
+              }),
               select: null,
             })
           }
         >
           New episode
         </button>
+        <button
+          type="button"
+          className={styles.primary}
+          disabled={!render.canRender}
+          onClick={render.start}
+        >
+          Render episode
+        </button>
       </header>
+      <RenderBar render={render} onShowBlock={select} />
       {!editor.saved && (
         <p className={styles.warning} role="alert">
           This browser isn't saving your changes. Free up storage or leave
@@ -159,6 +181,8 @@ export function EpisodeBuilder() {
             items={items}
             selectedId={selectedId}
             onSelect={select}
+            measure={measure}
+            busyIds={render.busyIds}
             drag={drag}
             startDrag={start}
           >
@@ -172,7 +196,7 @@ export function EpisodeBuilder() {
                     onClick={() => {
                       const starter = create();
                       change({
-                        update: () => starter,
+                        update: (current) => ({ ...current, ...starter }),
                         select: starter.items[0].id,
                       });
                     }}
@@ -185,6 +209,16 @@ export function EpisodeBuilder() {
           </Timeline>
           <ScriptView
             items={items}
+            voices={episode.voices}
+            onVoiceChange={(speaker, voice) =>
+              change({
+                update: (current) => ({
+                  ...current,
+                  voices: { ...current.voices, [speaker]: voice },
+                }),
+              })
+            }
+            measure={measure}
             selectedId={selectedId}
             onSelect={select}
             onUpdate={(id, update, key) =>

@@ -6,6 +6,7 @@ import {
   getSeconds,
   getStartTimes,
   type Item,
+  type Measure,
 } from "./episode";
 import { getTone } from "./template-list";
 import { type DragView, ROOT_LIST, type StartDrag } from "./use-block-drag";
@@ -41,6 +42,9 @@ type Props = {
   items: Item[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  measure: Measure;
+  /** Blocks whose audio is being made right now. */
+  busyIds: Set<string>;
   drag: DragView | null;
   startDrag: StartDrag;
   children?: ReactNode;
@@ -51,12 +55,14 @@ export function Timeline({
   items,
   selectedId,
   onSelect,
+  measure,
+  busyIds,
   drag,
   startDrag,
   children,
 }: Props) {
   useReveal(containerRef, selectedId && `[data-item="${selectedId}"]`, items);
-  const starts = getStartTimes(items);
+  const starts = getStartTimes(items, measure);
   const draggedId = drag && !drag.isNew ? drag.item.id : null;
 
   /** Entries plus the drop slot, whose index ignores the dragged entry. */
@@ -86,7 +92,7 @@ export function Timeline({
   };
 
   const renderBlock = (block: Block) => {
-    const seconds = getSeconds(block);
+    const seconds = getSeconds(block, measure);
     const height = getHeight(seconds);
     return (
       <li
@@ -95,6 +101,7 @@ export function Timeline({
         data-tone={getTone(block)}
         data-selected={block.id === selectedId}
         data-dragged={block.id === draggedId}
+        data-busy={busyIds.has(block.id)}
         style={{ height }}
         onPointerDown={(event) => startDrag(event, block, false)}
       >
@@ -139,7 +146,7 @@ export function Timeline({
                 onPointerDown={(event) => startDrag(event, item, false)}
               >
                 <b>{item.name || "Untitled"}</b>
-                <span>{formatTime(getSeconds(item))}</span>
+                <span>{formatTime(getSeconds(item, measure))}</span>
               </button>
               <ol data-list={item.id}>
                 {renderList(item.id, item.blocks, (block) =>

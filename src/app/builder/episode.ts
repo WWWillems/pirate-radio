@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type ClipRequest, voiceSchema } from "@/lib/audio/clip-request";
 
 const lineSchema = z.object({
   id: z.string(),
@@ -39,6 +40,10 @@ export const itemSchema = z.discriminatedUnion("type", [
 
 export const episodeSchema = z.object({
   title: z.string(),
+  // Defaulted so episodes saved before voices existed still load.
+  voices: z
+    .object({ host: voiceSchema, guest: voiceSchema })
+    .default({ host: "alloy", guest: "nova" }),
   items: z.array(itemSchema),
 });
 
@@ -77,13 +82,42 @@ export function cloneItem(item: Item): Item {
   return { ...item, id: createId() };
 }
 
+/** The audio a block needs, in playing order. Blank lines need none. */
+export function getClips(
+  block: Block,
+  voices: Episode["voices"],
+): ClipRequest[] {
+  if (block.type === "sound") {
+    const prompt = block.prompt.trim();
+    return prompt ? [{ type: "sound", prompt, seconds: block.seconds }] : [];
+  }
+  return block.lines
+    .filter((line) => line.text.trim())
+    .map((line) => ({
+      type: "speech",
+      voice: voices[line.speaker],
+      text: line.text.trim(),
+    }));
+}
+
+export const getBlocks = (items: Item[]): Block[] =>
+  items.flatMap((item) => (item.type === "group" ? item.blocks : [item]));
+
+/** Real length of a block's audio, or null while it has not been made. */
+export type Measure = (block: Block) => number | null;
+
 const WORDS_PER_SECOND = 2.5;
 
-/** Exact for sounds; an estimate from the word count for speech. */
-export function getSeconds(item: Item): number {
+/** The real length where the audio exists, otherwise an estimate. */
+export function getSeconds(item: Item, measure: Measure): number {
   if (item.type === "group") {
-    return item.blocks.reduce((total, block) => total + getSeconds(block), 0);
+    return item.blocks.reduce(
+      (total, block) => total + getSeconds(block, measure),
+      0,
+    );
   }
+  const measured = measure(item);
+  if (measured !== null) return measured;
   if (item.type === "sound") return item.seconds;
   const words = item.lines.flatMap(
     (line) => line.text.match(/\S+/g) ?? [],
@@ -91,18 +125,28 @@ export function getSeconds(item: Item): number {
   return Math.ceil(words / WORDS_PER_SECOND);
 }
 
-export const formatTime = (seconds: number) =>
-  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+export const isEstimate = (item: Item, measure: Measure): boolean =>
+  getBlocks([item]).some(
+    (block) => block.type === "speech" && measure(block) === null,
+  );
+
+export function formatTime(exact: number): string {
+  const seconds = Math.round(exact);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 /** Start time of every item, keyed by id. */
-export function getStartTimes(items: Item[]): Map<string, number> {
+export function getStartTimes(
+  items: Item[],
+  measure: Measure,
+): Map<string, number> {
   const starts = new Map<string, number>();
   let time = 0;
   for (const item of items) {
     starts.set(item.id, time);
     for (const block of item.type === "group" ? item.blocks : [item]) {
       starts.set(block.id, time);
-      time += getSeconds(block);
+      time += getSeconds(block, measure);
     }
   }
   return starts;
