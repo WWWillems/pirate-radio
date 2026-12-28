@@ -1,0 +1,216 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import styles from "./builder.module.css";
+import {
+  cloneItem,
+  findItem,
+  formatTime,
+  getInsertTarget,
+  getSeconds,
+  getStepTarget,
+  type Item,
+  insertItem,
+  moveItem,
+  removeItem,
+  type Target,
+  updateItem,
+} from "./episode";
+import { ScriptView } from "./script-view";
+import { TemplateList } from "./template-list";
+import { STARTERS } from "./templates";
+import { Timeline } from "./timeline";
+import { useBlockDrag } from "./use-block-drag";
+import { useEpisodeEditor } from "./use-episode-editor";
+
+export function EpisodeBuilder() {
+  const editor = useEpisodeEditor();
+  const { episode, selectedId, templates, setTemplates, change, select } =
+    editor;
+  const { items } = episode;
+  // Small screens show one panel at a time.
+  const [panel, setPanel] = useState<"timeline" | "script">("timeline");
+
+  const changeItems = useCallback(
+    (
+      update: (items: Item[]) => Item[],
+      options: { select?: string | null; key?: string } = {},
+    ) =>
+      change({
+        update: (current) => ({ ...current, items: update(current.items) }),
+        ...options,
+      }),
+    [change],
+  );
+
+  const place = useCallback(
+    (template: Item, target?: Target) => {
+      const item = cloneItem(template);
+      changeItems(
+        (current) =>
+          insertItem(
+            current,
+            item,
+            target ?? getInsertTarget(current, item, selectedId),
+          ),
+        { select: item.id },
+      );
+    },
+    [changeItems, selectedId],
+  );
+
+  const drop = useCallback(
+    (item: Item, isNew: boolean, target: Target) => {
+      if (isNew) place(item, target);
+      else {
+        changeItems((current) => moveItem(current, item.id, target), {
+          select: item.id,
+        });
+      }
+    },
+    [changeItems, place],
+  );
+  const { containerRef, drag, start } = useBlockDrag(drop);
+
+  const remove = (id: string) => {
+    const found = findItem(items, id);
+    if (!found) return;
+    const siblings: Item[] = found.group ? found.group.blocks : items;
+    const next =
+      siblings[found.index + 1] ??
+      siblings[found.index - 1] ??
+      items[found.groupIndex + 1] ??
+      items[found.groupIndex - 1];
+    changeItems((current) => removeItem(current, id), {
+      select: next && next.id !== id ? next.id : null,
+    });
+  };
+
+  const total = items.reduce((sum, item) => sum + getSeconds(item), 0);
+
+  return (
+    <main className={styles.app} data-dragging={drag !== null}>
+      <header className={styles.header}>
+        <h1>
+          <input
+            value={episode.title}
+            aria-label="Episode title"
+            placeholder="Untitled episode"
+            onChange={(event) => {
+              const title = event.target.value;
+              change({
+                update: (current) => ({ ...current, title }),
+                key: "title",
+              });
+            }}
+          />
+        </h1>
+        <span className={styles.total}>about {formatTime(total)}</span>
+        <button type="button" disabled={!editor.canUndo} onClick={editor.undo}>
+          Undo
+        </button>
+        <button
+          type="button"
+          disabled={items.length === 0}
+          onClick={() =>
+            change({
+              update: () => ({ title: "Untitled episode", items: [] }),
+              select: null,
+            })
+          }
+        >
+          New episode
+        </button>
+      </header>
+      {!editor.saved && (
+        <p className={styles.warning} role="alert">
+          This browser isn't saving your changes. Free up storage or leave
+          private browsing before you close this page.
+        </p>
+      )}
+      <nav className={styles.tabs} aria-label="Panels">
+        <button
+          type="button"
+          aria-pressed={panel === "timeline"}
+          onClick={() => setPanel("timeline")}
+        >
+          Timeline
+        </button>
+        <button
+          type="button"
+          aria-pressed={panel === "script"}
+          onClick={() => setPanel("script")}
+        >
+          Script
+        </button>
+      </nav>
+      {editor.loaded && (
+        <div className={styles.panels} data-panel={panel}>
+          <TemplateList
+            saved={templates}
+            onAdd={place}
+            onForget={(id) =>
+              setTemplates((all) => all.filter((item) => item.id !== id))
+            }
+            startDrag={start}
+          />
+          <Timeline
+            containerRef={containerRef}
+            items={items}
+            selectedId={selectedId}
+            onSelect={select}
+            drag={drag}
+            startDrag={start}
+          >
+            {items.length === 0 && !drag && (
+              <div className={styles.empty}>
+                <p>Add a block from the list, or start from a full episode.</p>
+                {STARTERS.map(({ name, create }) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => {
+                      const starter = create();
+                      change({
+                        update: () => starter,
+                        select: starter.items[0].id,
+                      });
+                    }}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </Timeline>
+          <ScriptView
+            items={items}
+            selectedId={selectedId}
+            onSelect={select}
+            onUpdate={(id, update, key) =>
+              changeItems((current) => updateItem(current, id, update), { key })
+            }
+            canMove={(id, direction) =>
+              getStepTarget(items, id, direction) !== null
+            }
+            onMove={(id, direction) => {
+              const target = getStepTarget(items, id, direction);
+              if (target) {
+                changeItems((current) => moveItem(current, id, target));
+              }
+            }}
+            onSaveTemplate={(item) =>
+              setTemplates((all) => [...all, cloneItem(item)])
+            }
+            onRemove={remove}
+          />
+        </div>
+      )}
+      {drag && (
+        <div className={styles.ghost} style={{ left: drag.x, top: drag.y }}>
+          {drag.item.name || "Untitled"}
+        </div>
+      )}
+    </main>
+  );
+}
