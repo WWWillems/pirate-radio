@@ -1,4 +1,3 @@
-import OpenAI from "openai";
 import { clipRequestSchema } from "@/lib/audio/clip-request";
 import { getClip } from "@/lib/audio/clips";
 
@@ -19,18 +18,6 @@ export async function POST(request: Request) {
     return Response.json(await getClip(body.data));
   } catch (error) {
     console.error("Could not make clip:", error);
-    if (error instanceof OpenAI.APIError && error.status === 401) {
-      return Response.json(
-        { error: "OpenAI rejected the API key. Check OPENAI_API_KEY." },
-        { status: 502 },
-      );
-    }
-    if (error instanceof OpenAI.APIError && error.status === 429) {
-      return Response.json(
-        { error: "OpenAI's rate or spending limit was reached." },
-        { status: 502 },
-      );
-    }
     const message = error instanceof Error ? error.message : "Unknown error";
     return Response.json({ error: message.slice(0, 300) }, { status: 502 });
   }

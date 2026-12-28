@@ -1,13 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import OpenAI from "openai";
+import { generateSpeechFile, SPEECH_MODEL } from "@/lib/audio/speech";
 import * as fs from "fs/promises";
 import * as path from "path";
 import { randomUUID } from "crypto";
-
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
 
 // Directory to store temporary audio files
 const TEMP_AUDIO_DIR = path.join(process.cwd(), "temp_audio");
@@ -18,7 +13,6 @@ export async function POST(request: NextRequest) {
     const {
       text,
       voice = "alloy", // Default voice
-      model = "gpt-4o-mini-tts", // or "tts-1" or "tts-1-hd" for higher quality
       speed = 1.0,
       response_format = "mp3", // mp3, opus, aac, flac, wav, or pcm
       type, // Optional: segment type (dialogue, ad, etc.)
@@ -67,28 +61,21 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Call OpenAI TTS API
-    console.log("Generating speech with OpenAI TTS...");
-    console.log("Model:", model);
+    // Generate the speech
+    console.log("Generating speech...");
+    console.log("Model:", SPEECH_MODEL);
     console.log("Voice:", voice);
     if (type) {
       console.log("Type:", type);
     }
     console.log("Text:", text.substring(0, 100) + "...");
 
-    const mp3Response = await openai.audio.speech.create({
-      model: model,
-      voice: voice,
-      input: text,
-      speed: speed,
-      instructions: `
-      Use the emotional cues in parentheses to indicate the speaker's emotion, but never mention them in the speech.
-Use natural pauses and hesitations.`,
-      response_format: response_format,
-    });
-
-    // Get the audio buffer
-    const buffer = Buffer.from(await mp3Response.arrayBuffer());
+    const buffer = await generateSpeechFile(
+      text,
+      voice,
+      Math.min(4, Math.max(0.25, Number(speed) || 1)),
+      response_format
+    );
 
     // Ensure temp directory exists
     await fs.mkdir(TEMP_AUDIO_DIR, { recursive: true });
@@ -111,27 +98,12 @@ Use natural pauses and hesitations.`,
       size: buffer.length,
       format: response_format,
       voice,
-      model,
+      model: SPEECH_MODEL,
       ...(type && { type }), // Include type if provided
       ...(segment_id && { segment_id }), // Include segment_id if provided
     });
   } catch (error: any) {
     console.error("Error generating speech:", error);
-
-    // Handle OpenAI API errors
-    if (error?.status === 401) {
-      return NextResponse.json(
-        { error: "Invalid OpenAI API key" },
-        { status: 401 }
-      );
-    }
-
-    if (error?.status === 429) {
-      return NextResponse.json(
-        { error: "Rate limit exceeded" },
-        { status: 429 }
-      );
-    }
 
     return NextResponse.json(
       {

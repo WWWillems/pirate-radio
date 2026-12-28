@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { type ClipRequest, voiceSchema } from "@/lib/audio/clip-request";
+import type { ClipRequest } from "@/lib/audio/clip-request";
+import { type Voice, voiceSchema } from "@/lib/audio/voices";
 
 const lineSchema = z.object({
   id: z.string(),
@@ -38,12 +39,20 @@ export const itemSchema = z.discriminatedUnion("type", [
   groupSchema,
 ]);
 
+export const DEFAULT_VOICES: { host: Voice; guest: Voice } = {
+  host: "Achird",
+  guest: "Sulafat",
+};
+
 export const episodeSchema = z.object({
   title: z.string(),
-  // Defaulted so episodes saved before voices existed still load.
+  // Episodes saved with a missing or retired voice still load.
   voices: z
-    .object({ host: voiceSchema, guest: voiceSchema })
-    .default({ host: "alloy", guest: "nova" }),
+    .object({
+      host: voiceSchema.catch(DEFAULT_VOICES.host),
+      guest: voiceSchema.catch(DEFAULT_VOICES.guest),
+    })
+    .default(DEFAULT_VOICES),
   items: z.array(itemSchema),
 });
 
@@ -120,7 +129,9 @@ export function getSeconds(item: Item, measure: Measure): number {
   if (measured !== null) return measured;
   if (item.type === "sound") return item.seconds;
   const words = item.lines.flatMap(
-    (line) => line.text.match(/\S+/g) ?? [],
+    // Directions such as "(warmly)" and "<laugh>" are not spoken.
+    (line) =>
+      line.text.replace(/^\s*\([^)]*\)|<[^>]*>/g, " ").match(/\S+/g) ?? [],
   ).length;
   return Math.ceil(words / WORDS_PER_SECOND);
 }

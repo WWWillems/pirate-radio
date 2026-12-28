@@ -19,12 +19,14 @@ import {
 } from "./episode";
 import { RenderBar } from "./render-bar";
 import { ScriptView } from "./script-view";
+import { ScriptWriter } from "./script-writer";
 import { TemplateList } from "./template-list";
 import { STARTERS } from "./templates";
 import { Timeline } from "./timeline";
 import { useBlockDrag } from "./use-block-drag";
 import { useEpisodeEditor } from "./use-episode-editor";
 import { useRender } from "./use-render";
+import { VoicePicker } from "./voice-picker";
 
 export function EpisodeBuilder() {
   const editor = useEpisodeEditor();
@@ -115,6 +117,30 @@ export function EpisodeBuilder() {
           {estimated && "about "}
           {formatTime(total)}
         </span>
+        {(["host", "guest"] as const).map((speaker) => (
+          <VoicePicker
+            key={speaker}
+            speaker={speaker}
+            voice={episode.voices[speaker]}
+            onChange={(voice) =>
+              change({
+                update: (current) => ({
+                  ...current,
+                  voices: { ...current.voices, [speaker]: voice },
+                }),
+              })
+            }
+          />
+        ))}
+        <ScriptWriter
+          replacesEpisode={items.length > 0}
+          onWritten={(script) =>
+            change({
+              update: (current) => ({ ...current, ...script }),
+              select: script.items[0].id,
+            })
+          }
+        />
         <button type="button" disabled={!editor.canUndo} onClick={editor.undo}>
           Undo
         </button>
@@ -208,16 +234,8 @@ export function EpisodeBuilder() {
             )}
           </Timeline>
           <ScriptView
+            title={episode.title}
             items={items}
-            voices={episode.voices}
-            onVoiceChange={(speaker, voice) =>
-              change({
-                update: (current) => ({
-                  ...current,
-                  voices: { ...current.voices, [speaker]: voice },
-                }),
-              })
-            }
             measure={measure}
             selectedId={selectedId}
             onSelect={select}

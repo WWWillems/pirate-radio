@@ -1,16 +1,5 @@
 import { z } from "zod";
-
-export const VOICES = [
-  "alloy",
-  "echo",
-  "fable",
-  "onyx",
-  "nova",
-  "shimmer",
-] as const;
-
-export const voiceSchema = z.enum(VOICES);
-export type Voice = z.infer<typeof voiceSchema>;
+import { voiceSchema } from "./voices";
 
 /** One piece of audio: a spoken line, or a described sound. */
 export const clipRequestSchema = z.discriminatedUnion("type", [

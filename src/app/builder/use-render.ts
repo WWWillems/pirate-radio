@@ -6,6 +6,7 @@ import {
   clipResultSchema,
 } from "@/lib/audio/clip-request";
 import { type Episode, getBlocks, getClips, type Measure } from "./episode";
+import { post } from "./post";
 
 const PARALLEL_CLIPS = 3;
 
@@ -20,26 +21,8 @@ type Status =
 
 const getKey = (clip: ClipRequest) => JSON.stringify(clip);
 
-async function post<T>(
-  url: string,
-  body: unknown,
-  schema: z.ZodType<T>,
-  signal: AbortSignal,
-): Promise<T> {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  const result = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(
-      result?.error ?? `The server returned an error (${response.status}).`,
-    );
-  }
-  return schema.parse(result);
-}
+export const requestClip = (request: ClipRequest, signal: AbortSignal) =>
+  post("/api/render/clip", request, clipResultSchema, signal);
 
 /** Makes each clip, then joins them. The server reuses clips it already has. */
 export function useRender({ title, items, voices }: Episode) {
@@ -105,12 +88,7 @@ export function useRender({ title, items, voices }: Episode) {
           );
         showActive();
         try {
-          const result = await post(
-            "/api/render/clip",
-            request,
-            clipResultSchema,
-            signal,
-          );
+          const result = await requestClip(request, signal);
           made.set(key, result);
           setResults((all) => new Map(all).set(key, result));
           setStatus({ type: "making", done: made.size, total });

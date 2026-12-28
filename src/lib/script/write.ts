@@ -1,0 +1,95 @@
+import { google } from "@ai-sdk/google";
+import { generateText, Output } from "ai";
+import { DIRECTION_RULES } from "./direction";
+import {
+  type Draft,
+  draftSchema,
+  type RewriteRequest,
+  type RewriteResult,
+  rewriteResultSchema,
+  type ScriptRequest,
+} from "./draft";
+import { getWeather } from "./weather";
+
+export const SCRIPT_MODEL = "gemini-4-neon";
+
+const WORDS_PER_MINUTE = 150;
+
+const STYLE = `You write scripts for Glenelg Pirate Radio, a small community station in Glenelg, Nova Scotia.
+There are exactly two voices: a warm, curious host and a guest who knows the subject and has a dry sense of humour.
+
+HOW IT SHOULD SOUND:
+- Like two people talking, not reading: contractions, short sentences, the odd "you know" or unfinished thought.
+- Each line answers or builds on the one before. Keep most lines to one to three sentences.
+- Be specific. One vivid detail or story beats three general statements.
+- Do not invent facts, quotes, statistics or news. If you are unsure of something, leave it out. The guest is a fictional character: never use the name of a real, living person.
+
+${DIRECTION_RULES}`;
+
+const BLOCKS = `BLOCKS:
+An episode is a list of blocks in playing order.
+- opening: the welcome at the start and the sign-off at the end. Host only.
+- news: announcements and the weather. Host only.
+- ad: a short, playful commercial for a made-up local business. Host only.
+- talk: conversation between host and guest.
+- sound: instrumental music, such as a jingle or an interlude. Describe instruments, mood and tempo. No vocals, sound effects, artists or existing songs.
+Give an interview's blocks the same "set" name: a short introduction of the guest, two or more talk blocks that each cover one idea, and an interlude between them if it is long.`;
+
+async function describeToday(): Promise<string> {
+  const weather = await getWeather();
+  const { timeZone = "America/Halifax", ...readings } = weather ?? {};
+  const now = new Date().toLocaleString("en-CA", {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone,
+  });
+  return `It is ${now} at the station.
+${
+  weather
+    ? `Outdoor readings right now, the only weather facts you have: ${JSON.stringify(readings)}. Do not forecast.`
+    : "No weather readings are available. Do not include a weather block or mention current conditions."
+}`;
+}
+
+export async function writeScript(
+  { topic, minutes }: ScriptRequest,
+  abortSignal: AbortSignal,
+): Promise<Draft> {
+  const { output } = await generateText({
+    model: google(SCRIPT_MODEL),
+    output: Output.object({ schema: draftSchema }),
+    instructions: `${STYLE}\n\n${BLOCKS}`,
+    prompt: `Write a complete episode of about ${minutes} minutes, so about ${minutes * WORDS_PER_MINUTE} spoken words in total.
+${minutes <= 3 ? "It is short: leave out the commercial and keep the interview to two talk blocks." : "Include a weather block and one commercial."}
+
+What the episode is about:
+${topic}
+
+${await describeToday()}`,
+    abortSignal,
+  });
+  return output;
+}
+
+export async function rewriteBlock(
+  { instruction, episodeTitle, name, kind, content }: RewriteRequest,
+  abortSignal: AbortSignal,
+): Promise<RewriteResult> {
+  const { output } = await generateText({
+    model: google(SCRIPT_MODEL),
+    output: Output.object({ schema: rewriteResultSchema }),
+    instructions: STYLE,
+    prompt: `Rewrite one block of the episode "${episodeTitle}". Follow the instruction and keep everything it does not ask to change. ${
+      kind === "sound"
+        ? 'This is a sound block: return a new "sound" description and no lines. Instrumental only, no artists or existing songs.'
+        : `This is a spoken block: return new lines and an empty "sound". ${kind === "talk" ? "" : "Only the host speaks."}`
+    }
+
+Instruction: ${instruction}
+
+The block "${name}" (${kind}) as it is now:
+${JSON.stringify(content)}`,
+    abortSignal,
+  });
+  return output;
+}

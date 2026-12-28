@@ -19,14 +19,6 @@
     "@ai-sdk/provider" "4.0.43"
     "@ai-sdk/provider-utils" "5.0.99"
 
-"@ai-sdk/openai@^4.0.145":
-  version "4.0.145"
-  resolved "https://registry.yarnpkg.com/@ai-sdk/openai/-/openai-4.0.145.tgz#bc901f215cbd6449d2912042192c3d5293b7a318"
-  integrity sha512-NpNdxt0+71Uo/AvRG0rjmybTO73aj6G8Lo1RQDqjq6sRKSECsxIfqExPNifAuqTNFMwBWqU67kI4hBiBSOSofA==
-  dependencies:
-    "@ai-sdk/provider" "4.0.43"
-    "@ai-sdk/provider-utils" "5.0.99"
-
 "@ai-sdk/provider-utils@5.0.99":
   version "5.0.99"
   resolved "https://registry.yarnpkg.com/@ai-sdk/provider-utils/-/provider-utils-5.0.99.tgz#da1716641383179d40df60ffdbd3b446d1ede462"
@@ -1146,11 +1138,6 @@ onetime@^5.1.2:
   integrity sha512-kbpaSSGJTWdAY5KPVeMOKXSrPtr8C8C7wodJbcsd51jRnmD+GZu8Y0VoU6Dm5Z4vWr0Ig/1NKuWRKf7j5aaYSg==
   dependencies:
     mimic-fn "^2.1.0"
-
-openai@^7.82.1:
-  version "7.82.1"
-  resolved "https://registry.yarnpkg.com/openai/-/openai-7.82.1.tgz#f02853599b7304280cadee0628f1c7e66c7314b4"
-  integrity sha512-wp8iUrN4FgrT591fiB1LRBJ8DA30R3cO2CfCpBoARePYtbtVz4u3jTTqY7q5FRdC2w/ZK8fpRPDBn2ZhjfOEtA==
 
 os-paths@^4.0.1:
   version "4.4.0"

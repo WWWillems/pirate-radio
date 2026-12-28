@@ -1,16 +1,13 @@
 import { podcastAssemblyPlanSchema } from "@/app/const/pap";
-import { openai } from "@ai-sdk/openai";
+import { google } from "@ai-sdk/google";
+import { getWeather } from "@/lib/script/weather";
+import { SCRIPT_MODEL } from "@/lib/script/write";
 import { generateText, isStepCount, Output, tool } from "ai";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
-// Allow streaming responses up to 30 seconds
-export const maxDuration = 30;
-
-const AVAILABLE_MODELS = {
-  "gpt-5": "gpt-5-2025-08-07",
-  "gpt-4o-mini": "gpt-4o-mini",
-};
+// Writing a full episode can take minutes
+export const maxDuration = 300;
 
 // Define tools using the tool() function from Vercel AI SDK
 const tools = {
@@ -66,13 +63,9 @@ const tools = {
     execute: async ({ location }) => {
       console.log(`> TOOL CALL: Weather requested for: ${location}`);
 
-      const weatherResult = await fetch(
-        `https://rt.ambientweather.net/v1/devices?applicationKey=${process.env.AMBIENT_WEATHER_APPLICATION_KEY}&apiKey=${process.env.AMBIENT_WEATHER_API_KEY}`
+      return (
+        (await getWeather()) ?? { error: "No weather readings are available" }
       );
-
-      const weatherResultJson = await weatherResult.json();
-      console.log(`> TOOL RESULT: Weather result:`, weatherResultJson);
-      return weatherResultJson?.[0];
     },
   }),
 };
@@ -82,8 +75,6 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const {
       prompt,
-      model = AVAILABLE_MODELS["gpt-5"],
-      temperature = 0.7,
       system,
     } = body;
 
@@ -102,7 +93,7 @@ export async function POST(request: NextRequest) {
 
     // Step 1: Use tools to gather context (date/time, weather, etc.)
     const contextResult = await generateText({
-      model: openai(model),
+      model: google(SCRIPT_MODEL),
       tools,
       stopWhen: isStepCount(5),
       instructions: `You are a friendly and knowledgeable weather expert hosting the daily weather segment of a podcast.
@@ -122,13 +113,10 @@ Your job is to:
 
     // Step 2: Generate the validated structured object, injecting the gathered context
     const result = await generateText({
-      model: openai(model),
+      model: google(SCRIPT_MODEL),
       output: Output.object({ schema: podcastAssemblyPlanSchema }),
       instructions: defaultSystem,
       prompt: promptWithContext,
-      // The PAP schema uses a discriminated union (oneOf) and a defaulted field,
-      // neither of which OpenAI's strict structured outputs accept.
-      providerOptions: { openai: { strictJsonSchema: false } },
     });
 
     return Response.json(result.output);
@@ -137,7 +125,7 @@ Your job is to:
 
     // Handle various error cases
     if (error?.status === 401 || error?.message?.includes("API key")) {
-      return new Response(JSON.stringify({ error: "Invalid OpenAI API key" }), {
+      return new Response(JSON.stringify({ error: "Invalid API key" }), {
         status: 401,
         headers: { "Content-Type": "application/json" },
       });

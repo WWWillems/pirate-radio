@@ -1,10 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
-import OpenAI from "openai";
 import type { ClipRequest, ClipResult } from "./clip-request";
 import { ffmpeg, getDuration } from "./ffmpeg";
 import { enhanceMusicPrompt, generateMusic } from "./music";
+import { generateSpeech, SPEECH_MODEL } from "./speech";
 
 // Kept apart from temp_audio, which the orchestrate route empties.
 const CACHE_DIR = path.join(
@@ -12,9 +12,6 @@ const CACHE_DIR = path.join(
   "audio_cache",
 );
 
-const SPEECH_MODEL = "gpt-4o-mini-tts";
-const SPEECH_INSTRUCTIONS =
-  "Use the emotional cues in parentheses to indicate the speaker's emotion, but never mention them in the speech. Use natural pauses and hesitations.";
 const PAUSE_AFTER_LINE = 0.35;
 const FADE_OUT = 0.6;
 
@@ -79,18 +76,6 @@ const toClip = (source: string, filter: string, output: string) =>
     output,
   );
 
-async function generateSpeech(voice: string, text: string): Promise<Buffer> {
-  const openai = new OpenAI();
-  const response = await openai.audio.speech.create({
-    model: SPEECH_MODEL,
-    voice,
-    input: text,
-    instructions: SPEECH_INSTRUCTIONS,
-    response_format: "flac",
-  });
-  return Buffer.from(await response.arrayBuffer());
-}
-
 async function generateSound(prompt: string): Promise<Buffer> {
   const plain = `Original composition: ${prompt}. Instrumental music without vocals.`;
   try {
@@ -109,7 +94,7 @@ async function generateSound(prompt: string): Promise<Buffer> {
 export async function getClip(request: ClipRequest): Promise<ClipResult> {
   if (request.type === "speech") {
     const { voice, text } = request;
-    const key = hash("speech", SPEECH_MODEL, SPEECH_INSTRUCTIONS, voice, text);
+    const key = hash("speech", SPEECH_MODEL, voice, text);
     const source = getSourcePath(key);
     const id = hash(key, PAUSE_AFTER_LINE);
     await ensureFile(getClipPath(id), async (output) => {

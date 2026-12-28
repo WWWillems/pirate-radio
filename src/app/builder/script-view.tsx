@@ -1,10 +1,8 @@
 import { useRef } from "react";
-import { VOICES, type Voice } from "@/lib/audio/clip-request";
 import styles from "./builder.module.css";
 import {
   type Block,
   createId,
-  type Episode,
   formatTime,
   getSeconds,
   type Item,
@@ -12,15 +10,14 @@ import {
   type Line,
   type Measure,
   type SoundBlock,
-  type Speaker,
   type SpeechBlock,
 } from "./episode";
+import { RewriteForm } from "./rewrite-form";
 import { useReveal } from "./use-reveal";
 
 type Props = {
+  title: string;
   items: Item[];
-  voices: Episode["voices"];
-  onVoiceChange: (speaker: Speaker, voice: Voice) => void;
   measure: Measure;
   selectedId: string | null;
   onSelect: (id: string) => void;
@@ -92,7 +89,23 @@ export function ScriptView(props: Props) {
       {item.type === "sound" && (
         <SoundEditor block={item} onUpdate={onUpdate} />
       )}
-      {item.id === selectedId && <Tools {...props} item={item} />}
+      {item.id === selectedId && (
+        <>
+          <Tools {...props} item={item} />
+          {item.type !== "group" && (
+            <RewriteForm
+              block={item}
+              episodeTitle={props.title}
+              onRewritten={(changes) =>
+                onUpdate(
+                  item.id,
+                  (current) => ({ ...current, ...changes }) as Item,
+                )
+              }
+            />
+          )}
+        </>
+      )}
     </section>
   );
 
@@ -103,27 +116,6 @@ export function ScriptView(props: Props) {
           <p className={styles.hint}>
             The script appears here as you add blocks.
           </p>
-        )}
-        {items.length > 0 && (
-          <div className={styles.voices}>
-            {(["host", "guest"] as const).map((speaker) => (
-              <label key={speaker}>
-                {speaker === "host" ? "Host voice" : "Guest voice"}
-                <select
-                  value={props.voices[speaker]}
-                  onChange={(event) =>
-                    props.onVoiceChange(speaker, event.target.value as Voice)
-                  }
-                >
-                  {VOICES.map((voice) => (
-                    <option key={voice} value={voice}>
-                      {voice[0].toUpperCase() + voice.slice(1)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
         )}
         {items.flatMap((item) =>
           item.type === "group"

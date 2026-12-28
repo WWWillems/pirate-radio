@@ -12,7 +12,6 @@ export default function TextToSpeechDemo() {
     ''
   );
   const [voice, setVoice] = useState('alloy');
-  const [model, setModel] = useState('tts-1');
   const [speed, setSpeed] = useState(1.0);
   const [format, setFormat] = useState('mp3');
   const [loading, setLoading] = useState(false);
@@ -26,7 +25,6 @@ export default function TextToSpeechDemo() {
   const [stitchResult, setStitchResult] = useState<any>(null);
 
   const voices = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'];
-  const models = [ "gpt-4o-mini-tts", 'tts-1', 'tts-1-hd'];
   const formats = ['mp3', 'opus', 'aac', 'flac', 'wav'];
 
   const generateSpeech = async () => {
@@ -50,7 +48,6 @@ export default function TextToSpeechDemo() {
         body: JSON.stringify({
           text,
           voice,
-          model,
           speed,
           response_format: format,
         }),
@@ -112,7 +109,6 @@ export default function TextToSpeechDemo() {
         body: JSON.stringify({
           text,
           voice,
-          model,
           speed,
           response_format: format,
         }),
@@ -391,22 +387,6 @@ export default function TextToSpeechDemo() {
             {voices.map((v) => (
               <option key={v} value={v}>
                 {v.charAt(0).toUpperCase() + v.slice(1)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Model Selection */}
-        <div>
-          <label className="block text-sm font-medium mb-2">Model</label>
-          <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            className="w-full p-3 border rounded-lg"
-          >
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m} {m === 'tts-1-hd' ? '(High Definition)' : '(Standard)'}
               </option>
             ))}
           </select>

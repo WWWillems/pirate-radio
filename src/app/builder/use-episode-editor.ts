@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { z } from "zod";
-import { type Episode, episodeSchema, type Item, itemSchema } from "./episode";
+import {
+  DEFAULT_VOICES,
+  type Episode,
+  episodeSchema,
+  type Item,
+  itemSchema,
+} from "./episode";
 
 const EPISODE_KEY = "pirate-radio:episode";
 const TEMPLATES_KEY = "pirate-radio:templates";
@@ -8,7 +14,7 @@ const MAX_UNDO = 100;
 
 const EMPTY_EPISODE: Episode = {
   title: "Untitled episode",
-  voices: { host: "alloy", guest: "nova" },
+  voices: DEFAULT_VOICES,
   items: [],
 };
 

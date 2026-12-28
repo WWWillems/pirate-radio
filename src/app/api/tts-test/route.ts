@@ -1,10 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import OpenAI from "openai";
-
-// Initialize OpenAI client
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+import { generateSpeechFile, SPEECH_MODEL } from "@/lib/audio/speech";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,7 +7,6 @@ export async function POST(request: NextRequest) {
     const {
       text,
       voice = "alloy", // Default voice
-      model = "gpt-4o-mini-tts", // or "tts-1-hd" for higher quality
       speed = 1.0,
       response_format = "mp3", // mp3, opus, aac, flac, wav, or pcm
     } = body;
@@ -46,25 +40,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Call OpenAI TTS API
-    console.log("Generating speech with OpenAI TTS...");
-    console.log("Model:", model);
+    // Generate the speech
+    console.log("Generating speech...");
+    console.log("Model:", SPEECH_MODEL);
     console.log("Voice:", voice);
     console.log("Text:", text.substring(0, 100) + "...");
 
-    const mp3Response = await openai.audio.speech.create({
-      model: model,
-      voice: voice,
-      input: text,
-      speed: speed,
-      instructions: `
-      Use the emotional cues in parentheses to indicate the speaker's emotion, but never mention them in the speech.
-Use natural pauses and hesitations.`,
-      response_format: response_format,
-    });
-
-    // Get the audio buffer
-    const buffer = Buffer.from(await mp3Response.arrayBuffer());
+    const buffer = await generateSpeechFile(
+      text,
+      voice,
+      Math.min(4, Math.max(0.25, Number(speed) || 1)),
+      response_format
+    );
 
     // Determine content type based on format
     const contentTypes: Record<string, string> = {
@@ -77,7 +64,7 @@ Use natural pauses and hesitations.`,
     };
 
     // Return the audio file
-    return new NextResponse(buffer, {
+    return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {
         "Content-Type": contentTypes[response_format] || "audio/mpeg",
@@ -87,21 +74,6 @@ Use natural pauses and hesitations.`,
     });
   } catch (error: any) {
     console.error("Error generating speech:", error);
-
-    // Handle OpenAI API errors
-    if (error?.status === 401) {
-      return NextResponse.json(
-        { error: "Invalid OpenAI API key" },
-        { status: 401 }
-      );
-    }
-
-    if (error?.status === 429) {
-      return NextResponse.json(
-        { error: "Rate limit exceeded" },
-        { status: 429 }
-      );
-    }
 
     return NextResponse.json(
       {
