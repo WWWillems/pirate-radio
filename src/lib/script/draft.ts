@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FINDINGS } from "@/lib/research/finding";
 
 // Kept flat, without unions or nesting, so any model can follow it reliably.
 const contentSchema = z.object({
@@ -44,8 +45,14 @@ export const scriptRequestSchema = z.object({
     .min(1, "Say what the episode is about.")
     .max(4000, "Keep the description under 4,000 characters."),
   minutes: z.union(LENGTHS.map((minutes) => z.literal(minutes))),
+  findings: z
+    .array(
+      z.object({ text: z.string(), quote: z.string(), source: z.string() }),
+    )
+    .max(MAX_FINDINGS)
+    .default([]),
 });
-export type ScriptRequest = z.infer<typeof scriptRequestSchema>;
+export type ScriptRequest = z.input<typeof scriptRequestSchema>;
 
 export const rewriteResultSchema = contentSchema;
 export type RewriteResult = z.infer<typeof rewriteResultSchema>;

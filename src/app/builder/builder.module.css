@@ -257,6 +257,125 @@
   font-weight: 600;
 }
 
+.writerNote {
+  color: var(--muted);
+}
+
+.writerForm details {
+  margin: 2px 0 6px;
+}
+
+.writerForm summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+.writerForm details label {
+  display: block;
+  margin: 12px 0 6px;
+}
+
+.writerForm details textarea {
+  display: block;
+  width: 100%;
+}
+
+.desk {
+  width: min(760px, calc(100vw - 24px));
+  max-height: min(900px, calc(100dvh - 24px));
+}
+
+.deskBody {
+  overflow-y: auto;
+}
+
+.suggestions {
+  display: block;
+  width: calc(100% - 40px);
+  height: 130px;
+  margin: 0 20px 16px;
+  border: 0;
+  border-radius: 7px;
+  background: #fff;
+  color-scheme: light;
+}
+
+.findingsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 20px 6px;
+  border-top: 1px solid var(--line);
+}
+
+.findingsHeader h3 {
+  font-weight: 600;
+}
+
+.findingsHeader button {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.findings {
+  padding: 0 20px 20px;
+}
+
+.findings li {
+  padding: 12px 0 12px 27px;
+}
+
+.findings li + li {
+  border-top: 1px solid var(--line);
+}
+
+.findings li[data-kept="false"] > * {
+  opacity: 0.6;
+}
+
+.findings label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-left: -27px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.findings input {
+  flex: none;
+  width: 15px;
+  accent-color: var(--accent);
+}
+
+.findings blockquote {
+  margin: 6px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.findings blockquote::before {
+  content: "“";
+}
+
+.findings blockquote::after {
+  content: "”";
+}
+
+.findings li > a,
+.findings li > span {
+  font-size: 14px;
+  color: var(--tone);
+  overflow-wrap: anywhere;
+}
+
+.findings li > a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .rewrite {
   display: flex;
   flex-wrap: wrap;

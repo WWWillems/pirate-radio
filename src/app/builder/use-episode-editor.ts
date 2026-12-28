@@ -7,6 +7,7 @@ import {
   type Item,
   itemSchema,
 } from "./episode";
+import { read, write } from "./storage";
 
 const EPISODE_KEY = "pirate-radio:episode";
 const TEMPLATES_KEY = "pirate-radio:templates";
@@ -69,28 +70,6 @@ function reducer(state: State, action: Action): State {
         lastKey: action.key ?? null,
       };
     }
-  }
-}
-
-function read<T>(key: string, schema: z.ZodType<T>): T | null {
-  let stored: string | null = null;
-  try {
-    stored = localStorage.getItem(key);
-    return stored ? schema.parse(JSON.parse(stored)) : null;
-  } catch (error) {
-    console.error(`Could not read ${key} from this browser:`, error);
-    // The next save overwrites this key, so keep what could not be read.
-    if (stored) write(`${key}:unreadable`, stored);
-    return null;
-  }
-}
-
-function write(key: string, value: unknown): boolean {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
   }
 }
 

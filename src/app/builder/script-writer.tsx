@@ -1,4 +1,5 @@
 import { type FormEvent, useId, useRef, useState } from "react";
+import type { Finding } from "@/lib/research/finding";
 import { draftSchema, LENGTHS, type ScriptRequest } from "@/lib/script/draft";
 import styles from "./builder.module.css";
 import type { Episode } from "./episode";
@@ -7,21 +8,37 @@ import { post } from "./post";
 import { useWriter } from "./use-writer";
 
 type Props = {
+  topic: string;
+  onTopicChange: (topic: string) => void;
+  findings: Finding[];
   replacesEpisode: boolean;
   onWritten: (script: Pick<Episode, "title" | "items">) => void;
 };
 
-export function ScriptWriter({ replacesEpisode, onWritten }: Props) {
+export function ScriptWriter({
+  topic,
+  onTopicChange,
+  findings,
+  replacesEpisode,
+  onWritten,
+}: Props) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const [topic, setTopic] = useState("");
   const [minutes, setMinutes] = useState<ScriptRequest["minutes"]>(3);
   const { busy, error, run, cancel } = useWriter();
 
   const write = (event: FormEvent) => {
     event.preventDefault();
     run(async (signal) => {
-      const request: ScriptRequest = { topic, minutes };
+      const request: ScriptRequest = {
+        topic,
+        minutes,
+        findings: findings.map(({ text, quote, source }) => ({
+          text,
+          quote,
+          source: source.title,
+        })),
+      };
       const draft = await post("/api/script", request, draftSchema, signal);
       onWritten(fromDraft(draft));
       dialogRef.current?.close();
@@ -63,7 +80,7 @@ export function ScriptWriter({ replacesEpisode, onWritten }: Props) {
             disabled={busy}
             value={topic}
             placeholder="How the Acadians farmed the tidal marshes, with a guest who has walked every dyke"
-            onChange={(event) => setTopic(event.target.value)}
+            onChange={(event) => onTopicChange(event.target.value)}
           />
           <fieldset disabled={busy}>
             <legend>Length</legend>
@@ -79,6 +96,11 @@ export function ScriptWriter({ replacesEpisode, onWritten }: Props) {
               </label>
             ))}
           </fieldset>
+          <p className={styles.writerNote}>
+            {findings.length > 0
+              ? `Uses the ${findings.length} ${findings.length === 1 ? "finding" : "findings"} you kept in Research.`
+              : "No research yet. Dig first for a script with real stories and details."}
+          </p>
           {error && (
             <p className={styles.dialogError} role="alert">
               {error}

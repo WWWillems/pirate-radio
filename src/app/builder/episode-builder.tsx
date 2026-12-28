@@ -18,6 +18,7 @@ import {
   updateItem,
 } from "./episode";
 import { RenderBar } from "./render-bar";
+import { ResearchDesk } from "./research-desk";
 import { ScriptView } from "./script-view";
 import { ScriptWriter } from "./script-writer";
 import { TemplateList } from "./template-list";
@@ -26,6 +27,7 @@ import { Timeline } from "./timeline";
 import { useBlockDrag } from "./use-block-drag";
 import { useEpisodeEditor } from "./use-episode-editor";
 import { useRender } from "./use-render";
+import { useResearch } from "./use-research";
 import { VoicePicker } from "./voice-picker";
 
 export function EpisodeBuilder() {
@@ -34,6 +36,7 @@ export function EpisodeBuilder() {
     editor;
   const { items } = episode;
   const render = useRender(episode);
+  const desk = useResearch();
   const { measure } = render;
   // Small screens show one panel at a time.
   const [panel, setPanel] = useState<"timeline" | "script">("timeline");
@@ -132,7 +135,11 @@ export function EpisodeBuilder() {
             }
           />
         ))}
+        <ResearchDesk {...desk} />
         <ScriptWriter
+          topic={desk.research.topic}
+          onTopicChange={(topic) => desk.update({ topic })}
+          findings={desk.kept}
           replacesEpisode={items.length > 0}
           onWritten={(script) =>
             change({
