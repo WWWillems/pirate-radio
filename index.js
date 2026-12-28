@@ -1,4 +1,4 @@
-import * as fal from "@fal-ai/serverless-client";
+import { fal } from "@fal-ai/client";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -27,7 +27,7 @@ async function textToSpeech(
     console.log("Provider: fal.ai\n");
 
     // Call Kokoro-82M via fal.ai
-    const result = await fal.subscribe("fal-ai/kokoro/american-english", {
+    const { data: result } = await fal.subscribe("fal-ai/kokoro/american-english", {
       input: {
         text: text,
         voice: voice,

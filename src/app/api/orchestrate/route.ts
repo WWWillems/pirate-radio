@@ -13,10 +13,6 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
 
-    // empty the temp_audio directory
-    const tempAudioDir = path.join(process.cwd(), "temp_audio");
-    await fs.rmdir(tempAudioDir, { recursive: true });
-
     // Auto-generate IDs for segments that don't have them
     if (body.segments && Array.isArray(body.segments)) {
       body.segments = body.segments.map((segment: any, index: number) => {
@@ -54,6 +50,10 @@ export async function POST(request: NextRequest) {
     }
 
     const pap = validationResult.data!;
+
+    // empty the temp_audio directory
+    const tempAudioDir = path.join(process.cwd(), "temp_audio");
+    await fs.rm(tempAudioDir, { recursive: true, force: true });
 
     console.log("=".repeat(60));
     console.log("PODCAST ORCHESTRATION PLAN");
@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
               },
               body: JSON.stringify({
                 prompt: segment.prompt,
-                duration: segment.duration_seconds || 3,
+                duration: 3,
                 segment_id: segment.id,
                 steps: 50, // Default steps
                 cfg_scale: 7.5, // Default CFG scale

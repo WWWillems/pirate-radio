@@ -1,6 +1,6 @@
 import { podcastAssemblyPlanSchema } from "@/app/const/pap";
 import { openai } from "@ai-sdk/openai";
-import { generateObject, generateText, stepCountIs, tool } from "ai";
+import { generateText, isStepCount, Output, tool } from "ai";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
@@ -104,8 +104,8 @@ export async function POST(request: NextRequest) {
     const contextResult = await generateText({
       model: openai(model),
       tools,
-      stopWhen: stepCountIs(5),
-      system: `You are a friendly and knowledgeable weather expert hosting the daily weather segment of a podcast.
+      stopWhen: isStepCount(5),
+      instructions: `You are a friendly and knowledgeable weather expert hosting the daily weather segment of a podcast.
 
 Your job is to:
 - Accurately retrieve and report the current date, time, and local weather conditions (temperature, wind, precipitation, etc.) for the specified location.
@@ -121,14 +121,17 @@ Your job is to:
     console.log(promptWithContext);
 
     // Step 2: Generate the validated structured object, injecting the gathered context
-    const result = await generateObject({
+    const result = await generateText({
       model: openai(model),
-      schema: podcastAssemblyPlanSchema,
-      system: defaultSystem,
+      output: Output.object({ schema: podcastAssemblyPlanSchema }),
+      instructions: defaultSystem,
       prompt: promptWithContext,
+      // The PAP schema uses a discriminated union (oneOf) and a defaulted field,
+      // neither of which OpenAI's strict structured outputs accept.
+      providerOptions: { openai: { strictJsonSchema: false } },
     });
 
-    return Response.json(result.object);
+    return Response.json(result.output);
   } catch (error: any) {
     console.error("Error generating podcast plan:", error);
 
