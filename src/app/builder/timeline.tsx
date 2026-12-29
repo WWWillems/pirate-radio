@@ -8,31 +8,45 @@ import {
   type Item,
   type Measure,
 } from "./episode";
-import { getTone } from "./template-list";
+import { getTone } from "./tone";
 import { type DragView, ROOT_LIST, type StartDrag } from "./use-block-drag";
 import { useReveal } from "./use-reveal";
 
 const getHeight = (seconds: number) =>
-  Math.round(Math.min(180, 50 + seconds * 0.7));
+  Math.round(Math.min(190, 52 + seconds * 0.9));
 
-/** Decorative: a stable pattern per block, not its actual audio. */
-function Wave({ id, height }: { id: string; height: number }) {
+const WAVE_WIDTH = 76;
+const WAVE_STEP = 4.5;
+
+/** The block's own audio once there is some, until then a stand-in pattern. */
+function Wave({
+  id,
+  height,
+  getBars,
+}: {
+  id: string;
+  height: number;
+  getBars: Props["getBars"];
+}) {
+  const count = Math.floor((height - 12) / WAVE_STEP);
+  const bars = getBars(id, count);
   let seed = 0;
   for (const char of id) seed = (seed * 31 + char.charCodeAt(0)) % 997;
   let path = "";
-  for (let y = 7, i = 0; y < height - 5; y += 5, i++) {
+  for (let i = 0; i < count; i++) {
     const swing = Math.sin(i * 1.7 + seed) * Math.cos(i * 0.31 + seed * 2);
-    const width = 4 + 24 * Math.abs(swing * 0.8 + 0.2 * Math.sin(i * 5.3));
-    path += `M${(20 - width / 2).toFixed(1)} ${y}h${width.toFixed(1)}`;
+    const level = bars?.[i] ?? Math.abs(swing * 0.7 + 0.2 * Math.sin(i * 5.3));
+    const width = 4 + (WAVE_WIDTH - 8) * Math.min(1, level);
+    path += `M${((WAVE_WIDTH - width) / 2).toFixed(1)} ${8 + i * WAVE_STEP}h${width.toFixed(1)}`;
   }
   return (
     <svg
       className={styles.wave}
-      viewBox={`0 0 40 ${height}`}
+      viewBox={`0 0 ${WAVE_WIDTH} ${height}`}
       aria-hidden="true"
       data-handle
     >
-      <path d={path} stroke="currentColor" strokeWidth="2.4" />
+      <path d={path} stroke="currentColor" strokeWidth="2.2" />
     </svg>
   );
 }
@@ -43,6 +57,8 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string) => void;
   measure: Measure;
+  /** The loudness of a block's audio in so many bars, if it is known. */
+  getBars: (id: string, count: number) => number[] | null;
   /** Blocks whose audio is being made right now. */
   busyIds: Set<string>;
   drag: DragView | null;
@@ -56,6 +72,7 @@ export function Timeline({
   selectedId,
   onSelect,
   measure,
+  getBars,
   busyIds,
   drag,
   startDrag,
@@ -108,7 +125,6 @@ export function Timeline({
         <span className={styles.startTime}>
           {formatTime(starts.get(block.id) ?? 0)}
         </span>
-        <Wave id={block.id} height={height} />
         <button
           type="button"
           className={styles.clipLabel}
@@ -118,6 +134,7 @@ export function Timeline({
           <b>{block.name || "Untitled"}</b>
           <span>{formatTime(seconds)}</span>
         </button>
+        <Wave id={block.id} height={height} getBars={getBars} />
       </li>
     );
   };

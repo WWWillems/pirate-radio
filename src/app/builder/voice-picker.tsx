@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { VOICE_NAMES, VOICES, type Voice } from "@/lib/audio/voices";
 import styles from "./builder.module.css";
 import type { Speaker } from "./episode";
+import { Icon } from "./icons";
 import { requestClip } from "./use-render";
 
 const PREVIEW_TEXT = {
@@ -66,17 +67,43 @@ export function VoicePicker({ speaker, voice, onChange }: Props) {
     }
   };
 
+  const current = preview?.voice === voice ? preview.status : null;
+
   return (
     <>
-      <button
-        type="button"
-        className={styles.voiceButton}
-        aria-haspopup="dialog"
-        aria-label={`${label} voice: ${voice}. Change`}
-        onClick={() => dialogRef.current?.showModal()}
-      >
-        <span>{label}</span> {voice}
-      </button>
+      <div className={styles.voice} data-speaker={speaker}>
+        <button
+          type="button"
+          className={styles.voicePlay}
+          aria-label={`${current ? "Stop" : "Listen to"} the ${speaker}`}
+          onClick={() => (current ? stop() : listen(voice))}
+        >
+          <Icon
+            name={current === "loading" ? "loading" : current ? "stop" : "play"}
+            size={15}
+          />
+        </button>
+        <button
+          type="button"
+          className={styles.voiceName}
+          aria-haspopup="dialog"
+          aria-label={`${label} voice: ${voice}. Change`}
+          onClick={() => {
+            stop();
+            setError(null);
+            dialogRef.current?.showModal();
+          }}
+        >
+          <b>{voice}</b>
+          <span>{label}</span>
+          <span>Change</span>
+        </button>
+      </div>
+      {error && (
+        <p className={styles.voiceError} role="alert">
+          {error}
+        </p>
+      )}
       <dialog
         ref={dialogRef}
         className={styles.dialog}
@@ -88,7 +115,11 @@ export function VoicePicker({ speaker, voice, onChange }: Props) {
       >
         <header>
           <h2 id={`${id}-title`}>{label} voice</h2>
-          <button type="button" onClick={() => dialogRef.current?.close()}>
+          <button
+            type="button"
+            className={styles.button}
+            onClick={() => dialogRef.current?.close()}
+          >
             Done
           </button>
         </header>

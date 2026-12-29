@@ -40,6 +40,9 @@ function toBlock(draft: Draft["blocks"][number]): Block | null {
     : null;
 }
 
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Turn a written script into editable blocks, grouping neighbours in a set. */
 export function fromDraft({
   title,
@@ -55,7 +58,12 @@ export function fromDraft({
     if (set && set === openSet && last?.type === "group") {
       last.blocks.push(block);
     } else if (set) {
-      items.push({ type: "group", id: createId(), name: set, blocks: [block] });
+      items.push({
+        type: "group",
+        id: createId(),
+        name: capitalize(set),
+        blocks: [block],
+      });
     } else {
       items.push(block);
     }

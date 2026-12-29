@@ -3,6 +3,7 @@ import { type RewriteRequest, rewriteResultSchema } from "@/lib/script/draft";
 import styles from "./builder.module.css";
 import type { Block } from "./episode";
 import { getRewrite } from "./from-draft";
+import { Icon } from "./icons";
 import { post } from "./post";
 import { useWriter } from "./use-writer";
 
@@ -69,13 +70,14 @@ export function RewriteForm({
 
   return (
     <form className={styles.rewrite} onSubmit={rewrite}>
+      <Icon name="pen" />
       <input
         value={instruction}
         required
         maxLength={1000}
         disabled={busy}
         aria-label={`How to rewrite ${block.name || "this block"}`}
-        placeholder="Rewrite it, for example: shorter and funnier"
+        placeholder="Rewrite this block, for example: shorter and funnier"
         onChange={(event) => setInstruction(event.target.value)}
       />
       {busy ? (

@@ -185,6 +185,18 @@ export function getTimes(items: Item[], measure: Measure) {
   return { starts, total: time };
 }
 
+/** A block's place in the episode, in seconds. */
+export type Segment = { block: Block; start: number; seconds: number };
+
+export const getSegments = (items: Item[], measure: Measure): Segment[] => {
+  const { starts } = getTimes(items, measure);
+  return getBlocks(items).map((block) => ({
+    block,
+    start: starts.get(block.id) ?? 0,
+    seconds: getSeconds(block, measure),
+  }));
+};
+
 export function findItem(items: Item[], id: string | null) {
   for (const [index, item] of items.entries()) {
     if (item.id === id) return { item, index, group: null, groupIndex: -1 };

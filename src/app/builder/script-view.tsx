@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import styles from "./builder.module.css";
 import {
   type Block,
@@ -13,7 +13,9 @@ import {
   type SoundBlock,
   type SpeechBlock,
 } from "./episode";
+import { Icon } from "./icons";
 import { RewriteForm } from "./rewrite-form";
+import { getTone } from "./tone";
 import { useReveal } from "./use-reveal";
 
 type Props = {
@@ -31,20 +33,39 @@ type Props = {
   onRemove: (id: string) => void;
 };
 
+/** Directions for the voice, which are not read aloud. */
+const CUES = /(^\s*\([^)]*\)|<[^<>]*>)/;
+
 function GrowingTextarea({
   value,
   label,
   placeholder,
+  cues = false,
   onChange,
 }: {
   value: string;
   label: string;
   placeholder: string;
+  /** Set directions such as "(warmly)" apart from the spoken words. */
+  cues?: boolean;
   onChange: (value: string) => void;
 }) {
-  // The wrapper mirrors the text in CSS so the textarea grows with it.
+  // The copy behind the textarea makes it grow and carries the colours.
+  const parts = cues ? value.split(CUES) : [value];
+  let offset = 0;
   return (
-    <div className={styles.growing} data-value={value}>
+    <div className={styles.growing}>
+      <div aria-hidden="true">
+        {parts.map((part, index) => {
+          const key = offset;
+          offset += part.length + 1;
+          return index % 2 ? (
+            <mark key={key}>{part}</mark>
+          ) : (
+            <Fragment key={key}>{part}</Fragment>
+          );
+        })}{" "}
+      </div>
       <textarea
         rows={1}
         value={value}
@@ -72,7 +93,7 @@ export function ScriptView(props: Props) {
       aria-label={item.name || "Untitled"}
       onFocus={() => onSelect(item.id)}
     >
-      <header>
+      <header data-tone={getTone(item)}>
         <input
           value={item.name}
           aria-label={item.type === "group" ? "Set name" : "Block name"}
@@ -86,6 +107,7 @@ export function ScriptView(props: Props) {
           {isEstimate(item, measure) && "about "}
           {formatTime(getSeconds(item, measure))}
         </span>
+        {item.id === selectedId && <Tools {...props} item={item} />}
       </header>
       {item.type === "speech" && (
         <SpeechEditor block={item} onUpdate={onUpdate} />
@@ -93,19 +115,14 @@ export function ScriptView(props: Props) {
       {item.type === "sound" && (
         <SoundEditor block={item} onUpdate={onUpdate} />
       )}
-      {item.id === selectedId && (
-        <>
-          <Tools {...props} item={item} />
-          {item.type !== "group" && (
-            <RewriteForm
-              block={item}
-              episodeTitle={props.title}
-              previous={blocks[selectedIndex - 1]}
-              next={blocks[selectedIndex + 1]}
-              onRewritten={(changes) => props.onRewritten(item.id, changes)}
-            />
-          )}
-        </>
+      {item.id === selectedId && item.type !== "group" && (
+        <RewriteForm
+          block={item}
+          episodeTitle={props.title}
+          previous={blocks[selectedIndex - 1]}
+          next={blocks[selectedIndex + 1]}
+          onRewritten={(changes) => props.onRewritten(item.id, changes)}
+        />
       )}
     </section>
   );
@@ -114,7 +131,7 @@ export function ScriptView(props: Props) {
     <section ref={containerRef} className={styles.script} aria-label="Script">
       <div className={styles.page}>
         {items.length === 0 && (
-          <p className={styles.hint}>
+          <p className={styles.muted}>
             The script appears here as you add blocks.
           </p>
         )}
@@ -172,30 +189,31 @@ function SpeechEditor({
               </button>
               {line.link && (
                 <span title="Updates by itself when blocks change. Edit it to make it yours.">
+                  <Icon name="link" size={13} />
                   Link
                 </span>
               )}
-              {block.lines.length > 1 && (
-                <button
-                  type="button"
-                  className={styles.removeLine}
-                  aria-label={`Remove ${who} line`}
-                  onClick={() =>
-                    updateLines((lines) =>
-                      lines.filter((l) => l.id !== line.id),
-                    )
-                  }
-                >
-                  ×
-                </button>
-              )}
             </div>
             <GrowingTextarea
+              cues
               value={line.text}
               label={`${who} line in ${block.name}`}
               placeholder={`What does the ${line.speaker} say?`}
               onChange={(text) => patch({ text }, `line:${line.id}`)}
             />
+            {block.lines.length > 1 && (
+              <button
+                type="button"
+                className={styles.removeLine}
+                title="Remove line"
+                aria-label={`Remove ${who} line`}
+                onClick={() =>
+                  updateLines((lines) => lines.filter((l) => l.id !== line.id))
+                }
+              >
+                <Icon name="close" size={16} />
+              </button>
+            )}
           </div>
         );
       })}
@@ -271,28 +289,47 @@ function Tools({
   onSaveTemplate,
   onRemove,
 }: Props & { item: Block | Item }) {
+  const actions = [
+    {
+      icon: "up",
+      label: "Move up",
+      disabled: !canMove(item.id, -1),
+      run: () => onMove(item.id, -1),
+    },
+    {
+      icon: "down",
+      label: "Move down",
+      disabled: !canMove(item.id, 1),
+      run: () => onMove(item.id, 1),
+    },
+    {
+      icon: "save",
+      label: "Save as template",
+      disabled: false,
+      run: () => onSaveTemplate(item),
+    },
+    {
+      icon: "remove",
+      label: "Remove",
+      disabled: false,
+      run: () => onRemove(item.id),
+    },
+  ] as const;
   return (
     <div className={styles.tools}>
-      <button
-        type="button"
-        disabled={!canMove(item.id, -1)}
-        onClick={() => onMove(item.id, -1)}
-      >
-        Move up
-      </button>
-      <button
-        type="button"
-        disabled={!canMove(item.id, 1)}
-        onClick={() => onMove(item.id, 1)}
-      >
-        Move down
-      </button>
-      <button type="button" onClick={() => onSaveTemplate(item)}>
-        Save as template
-      </button>
-      <button type="button" onClick={() => onRemove(item.id)}>
-        Remove
-      </button>
+      {actions.map(({ icon, label, disabled, run }) => (
+        <button
+          key={icon}
+          type="button"
+          className={styles.iconButton}
+          title={label}
+          aria-label={label}
+          disabled={disabled}
+          onClick={run}
+        >
+          <Icon name={icon} />
+        </button>
+      ))}
     </div>
   );
 }

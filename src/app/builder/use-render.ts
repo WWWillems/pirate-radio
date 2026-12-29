@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import {
   type ClipRequest,
@@ -6,7 +6,14 @@ import {
   clipResultSchema,
   type EpisodeClip,
 } from "@/lib/audio/clip-request";
-import { type Episode, getBlocks, getClips, type Measure } from "./episode";
+import {
+  type Episode,
+  getBlocks,
+  getClips,
+  getSegments,
+  type Measure,
+  type Segment,
+} from "./episode";
 import { post } from "./post";
 
 const PARALLEL_CLIPS = 3;
@@ -18,9 +25,30 @@ type Status =
   | { type: "making"; done: number; total: number }
   | { type: "joining" }
   | { type: "failed"; message: string; blockId: string | null }
-  | { type: "done"; name: string; signature: string };
+  | {
+      type: "done";
+      name: string;
+      url: string;
+      seconds: number;
+      /** The blocks as they were rendered. */
+      segments: Segment[];
+      signature: string;
+    };
 
 const getKey = (clip: ClipRequest) => JSON.stringify(clip);
+
+/** Measures blocks by the clips that have been made. */
+const measureWith =
+  (results: Map<string, ClipResult>, voices: Episode["voices"]): Measure =>
+  (block) => {
+    let total = 0;
+    for (const request of getClips(block, voices)) {
+      const result = results.get(getKey(request));
+      if (!result) return null;
+      total += result.seconds;
+    }
+    return total;
+  };
 
 export const requestClip = (request: ClipRequest, signal: AbortSignal) =>
   post("/api/render/clip", request, clipResultSchema, signal);
@@ -51,16 +79,8 @@ export function useRender({ title, items, voices }: Episode) {
     [title, clips],
   );
 
-  const measure = useCallback<Measure>(
-    (block) => {
-      let total = 0;
-      for (const request of getClips(block, voices)) {
-        const result = results.get(getKey(request));
-        if (!result) return null;
-        total += result.seconds;
-      }
-      return total;
-    },
+  const measure = useMemo(
+    () => measureWith(results, voices),
     [results, voices],
   );
 
@@ -107,7 +127,7 @@ export function useRender({ title, items, voices }: Episode) {
     try {
       await Promise.all(Array.from({ length: PARALLEL_CLIPS }, worker));
       setStatus({ type: "joining" });
-      const { name } = await post(
+      const { name, seconds } = await post(
         "/api/render/episode",
         {
           title,
@@ -119,7 +139,14 @@ export function useRender({ title, items, voices }: Episode) {
         episodeResultSchema,
         signal,
       );
-      setStatus({ type: "done", name, signature });
+      setStatus({
+        type: "done",
+        name,
+        url: `/api/render/episode/${name}`,
+        seconds,
+        segments: getSegments(items, measureWith(made, voices)),
+        signature,
+      });
     } catch (error) {
       if (signal.aborted) return;
       controller.abort();

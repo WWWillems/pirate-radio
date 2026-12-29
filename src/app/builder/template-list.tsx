@@ -1,18 +1,9 @@
 import styles from "./builder.module.css";
 import type { Item } from "./episode";
+import { Icon } from "./icons";
 import { TEMPLATE_SECTIONS } from "./templates";
+import { getIcon, getTone } from "./tone";
 import type { StartDrag } from "./use-block-drag";
-
-/** The colour family an item belongs to. */
-export const getTone = (item: Item): string => {
-  if (item.type === "speech") return item.kind;
-  if (item.type === "sound") return "sound";
-  // A set is all-ads or it is a conversation that may contain some.
-  const speech = item.blocks.filter((block) => block.type === "speech");
-  return speech.length > 0 && speech.every((block) => block.kind === "ad")
-    ? "ad"
-    : "talk";
-};
 
 type Props = {
   saved: Item[];
@@ -42,6 +33,7 @@ export function TemplateList({ saved, onAdd, onForget, startDrag }: Props) {
                   onClick={() => onAdd(item)}
                   onPointerDown={(event) => startDrag(event, item, true)}
                 >
+                  <Icon name={getIcon(item)} />
                   {item.name || "Untitled"}
                 </button>
                 {title === "Saved" && (
@@ -51,7 +43,7 @@ export function TemplateList({ saved, onAdd, onForget, startDrag }: Props) {
                     aria-label={`Delete template ${item.name}`}
                     onClick={() => onForget(item.id)}
                   >
-                    ×
+                    <Icon name="close" size={14} />
                   </button>
                 )}
               </li>

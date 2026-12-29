@@ -1,12 +1,14 @@
-import { Figtree, Literata } from "next/font/google";
+import { Hanken_Grotesk } from "next/font/google";
 import { EpisodeBuilder } from "./builder/episode-builder";
 
-const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin"] });
-const literata = Literata({ variable: "--font-literata", subsets: ["latin"] });
+const hanken = Hanken_Grotesk({
+  variable: "--font-hanken",
+  subsets: ["latin"],
+});
 
 export default function Home() {
   return (
-    <div className={`${figtree.variable} ${literata.variable}`}>
+    <div className={hanken.variable}>
       <EpisodeBuilder />
     </div>
   );
