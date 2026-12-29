@@ -1,9 +1,10 @@
-import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
+import type { EpisodeClip } from "./clip-request";
 import { getClipPath } from "./clips";
-import { ffmpeg, getDuration } from "./ffmpeg";
+import { ffmpegFrom, getDuration } from "./ffmpeg";
+import { MIX_FORMAT, mix, type Placement } from "./mix";
+import { BLOCK_PAUSE } from "./transitions";
 
 const OUTPUT_DIR = path.join(
   /* turbopackIgnore: true */ process.cwd(),
@@ -22,47 +23,52 @@ const slugify = (title: string) =>
 export const getEpisodePath = (name: string) =>
   /^[a-z0-9-]+\.mp3$/.test(name) ? path.join(OUTPUT_DIR, name) : null;
 
-/** Join clips into an MP3. Every render gets its own file. */
-export async function createEpisode(title: string, clipIds: string[]) {
+/** Give every clip its place, with a pause where one talk follows another. */
+function place(clips: EpisodeClip[]) {
+  let time = 0;
+  const placements = clips.map(
+    ({ id, type, seconds, startsBlock }, index): Placement => {
+      if (
+        startsBlock &&
+        type === "speech" &&
+        clips[index - 1]?.type === "speech"
+      ) {
+        time += BLOCK_PAUSE;
+      }
+      const start = time;
+      time += seconds;
+      return { file: getClipPath(id), type, start, seconds };
+    },
+  );
+  return { placements, seconds: time };
+}
+
+/** Mix clips into an MP3. Every render gets its own file. */
+export async function createEpisode(title: string, clips: EpisodeClip[]) {
   await fs.mkdir(OUTPUT_DIR, { recursive: true });
   const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
   const name = `${slugify(title)}-${stamp}.mp3`;
   const file = path.join(OUTPUT_DIR, name);
 
-  let expected = 0;
-  for (const id of new Set(clipIds)) {
-    const uses = clipIds.filter((clipId) => clipId === id).length;
-    expected += uses * (await getDuration(getClipPath(id)));
-  }
+  const { placements, seconds: expected } = place(clips);
+  await ffmpegFrom(
+    mix(placements),
+    ...MIX_FORMAT,
+    "-i",
+    "-",
+    // Voice and music together can peak above full volume.
+    "-af",
+    "alimiter=limit=0.9:level=false",
+    "-c:a",
+    "libmp3lame",
+    "-b:a",
+    "192k",
+    "-metadata",
+    `title=${title}`,
+    file,
+  );
 
-  // A list file, unlike one input per clip, has no limit on open files.
-  const list = path.join(os.tmpdir(), `episode-${randomUUID()}.txt`);
-  const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-  try {
-    await fs.writeFile(
-      list,
-      clipIds.map((id) => `file ${quote(getClipPath(id))}\n`).join(""),
-    );
-    await ffmpeg(
-      "-f",
-      "concat",
-      "-safe",
-      "0",
-      "-i",
-      list,
-      "-c:a",
-      "libmp3lame",
-      "-b:a",
-      "192k",
-      "-metadata",
-      `title=${title}`,
-      file,
-    );
-  } finally {
-    await fs.rm(list, { force: true });
-  }
-
-  // ffmpeg can skip a clip it cannot read and still report success.
+  // ffmpeg can stop early and still report success.
   const seconds = await getDuration(file);
   if (Math.abs(seconds - expected) > 0.5 + expected * 0.01) {
     await fs.rm(file, { force: true });

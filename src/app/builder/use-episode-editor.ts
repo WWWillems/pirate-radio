@@ -17,6 +17,7 @@ const EMPTY_EPISODE: Episode = {
   title: "Untitled episode",
   voices: DEFAULT_VOICES,
   items: [],
+  linkedOrder: null,
 };
 
 type State = {
@@ -37,6 +38,8 @@ type Change = {
 type Action =
   | { type: "load"; episode: Episode }
   | ({ type: "change" } & Change)
+  /** An automatic change, undone together with the one that caused it. */
+  | { type: "amend"; update: Change["update"] }
   | { type: "select"; id: string }
   | { type: "undo" };
 
@@ -53,6 +56,8 @@ function reducer(state: State, action: Action): State {
       return action.id === state.selectedId
         ? state
         : { ...state, selectedId: action.id };
+    case "amend":
+      return { ...state, episode: action.update(state.episode) };
     case "undo": {
       const previous = state.past.at(-1);
       if (!previous) return state;
@@ -104,6 +109,10 @@ export function useEpisodeEditor() {
     (options: Change) => dispatch({ type: "change", ...options }),
     [],
   );
+  const amend = useCallback(
+    (update: Change["update"]) => dispatch({ type: "amend", update }),
+    [],
+  );
   const select = useCallback(
     (id: string) => dispatch({ type: "select", id }),
     [],
@@ -119,6 +128,7 @@ export function useEpisodeEditor() {
     loaded,
     saved,
     change,
+    amend,
     select,
     undo,
   };

@@ -4,6 +4,7 @@ import {
   type Block,
   createId,
   formatTime,
+  getBlocks,
   getSeconds,
   type Item,
   isEstimate,
@@ -23,6 +24,7 @@ type Props = {
   onSelect: (id: string) => void;
   /** Changes with the same key undo together. */
   onUpdate: (id: string, update: (item: Item) => Item, key?: string) => void;
+  onRewritten: (id: string, changes: Partial<Block>) => void;
   canMove: (id: string, direction: -1 | 1) => boolean;
   onMove: (id: string, direction: -1 | 1) => void;
   onSaveTemplate: (item: Item) => void;
@@ -56,6 +58,8 @@ function GrowingTextarea({
 
 export function ScriptView(props: Props) {
   const { items, selectedId, onSelect, onUpdate, measure } = props;
+  const blocks = getBlocks(items);
+  const selectedIndex = blocks.findIndex((block) => block.id === selectedId);
   const containerRef = useRef<HTMLElement>(null);
   useReveal(containerRef, selectedId && `[data-script="${selectedId}"]`, items);
 
@@ -96,12 +100,9 @@ export function ScriptView(props: Props) {
             <RewriteForm
               block={item}
               episodeTitle={props.title}
-              onRewritten={(changes) =>
-                onUpdate(
-                  item.id,
-                  (current) => ({ ...current, ...changes }) as Item,
-                )
-              }
+              previous={blocks[selectedIndex - 1]}
+              next={blocks[selectedIndex + 1]}
+              onRewritten={(changes) => props.onRewritten(item.id, changes)}
             />
           )}
         </>
@@ -151,7 +152,10 @@ function SpeechEditor({
         const patch = (changes: Partial<Line>, key?: string) =>
           updateLines(
             (lines) =>
-              lines.map((l) => (l.id === line.id ? { ...l, ...changes } : l)),
+              lines.map((l) =>
+                // An edited link becomes the author's own line.
+                l.id === line.id ? { ...l, ...changes, link: undefined } : l,
+              ),
             key,
           );
         return (
@@ -166,6 +170,11 @@ function SpeechEditor({
               >
                 {who}
               </button>
+              {line.link && (
+                <span title="Updates by itself when blocks change. Edit it to make it yours.">
+                  Link
+                </span>
+              )}
               {block.lines.length > 1 && (
                 <button
                   type="button"

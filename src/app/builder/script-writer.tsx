@@ -2,7 +2,6 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import type { Finding } from "@/lib/research/finding";
 import { draftSchema, LENGTHS, type ScriptRequest } from "@/lib/script/draft";
 import styles from "./builder.module.css";
-import type { Episode } from "./episode";
 import { fromDraft } from "./from-draft";
 import { post } from "./post";
 import { useWriter } from "./use-writer";
@@ -12,7 +11,7 @@ type Props = {
   onTopicChange: (topic: string) => void;
   findings: Finding[];
   replacesEpisode: boolean;
-  onWritten: (script: Pick<Episode, "title" | "items">) => void;
+  onWritten: (script: ReturnType<typeof fromDraft>) => void;
 };
 
 export function ScriptWriter({

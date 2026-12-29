@@ -8,6 +8,11 @@ const contentSchema = z.object({
       z.object({
         speaker: z.enum(["host", "guest"]),
         text: z.string(),
+        link: z
+          .boolean()
+          .describe(
+            "True if this line only exists to connect blocks: a teaser, hook, reset, handover, station ID or callback",
+          ),
       }),
     )
     .describe("The spoken lines in order. Empty for a sound block."),
@@ -31,6 +36,11 @@ export const draftBlockSchema = contentSchema.extend({
 
 export const draftSchema = z.object({
   title: z.string(),
+  runningOrder: z
+    .string()
+    .describe(
+      "Your plan, made before writing: the blocks in order, the question that runs through them, and which link goes where",
+    ),
   blocks: z.array(draftBlockSchema),
 });
 
@@ -67,5 +77,56 @@ export const rewriteRequestSchema = z.object({
   name: z.string().max(300),
   kind: z.enum(["opening", "news", "ad", "talk", "sound"]),
   content: rewriteResultSchema,
+  /** What the listener hears just before and after this block. */
+  before: z.string().max(5000),
+  after: z.string().max(5000),
 });
 export type RewriteRequest = z.infer<typeof rewriteRequestSchema>;
+
+export const linksRequestSchema = z.object({
+  title: z.string().max(300),
+  blocks: z
+    .array(
+      z.object({
+        kind: z.enum(["opening", "news", "ad", "talk", "sound"]),
+        name: z.string(),
+        lines: contentSchema.shape.lines,
+      }),
+    )
+    .min(1)
+    .max(300),
+});
+export type LinksRequest = z.infer<typeof linksRequestSchema>;
+
+export const linksResultSchema = z.object({
+  links: z
+    .array(
+      z.object({
+        link: z.number().describe("Number of the link line"),
+        refersTo: z
+          .string()
+          .describe(
+            "What it promises, introduces or looks back on, and the number of the block where that is now, or 'gone'",
+          ),
+        works: z
+          .boolean()
+          .describe("Whether that is true where the line stands now"),
+        text: z
+          .string()
+          .describe(
+            "The line if it works, word for word. Otherwise its replacement, or empty to remove it.",
+          ),
+      }),
+    )
+    .describe("Every link line in the script, in order"),
+  added: z
+    .array(
+      z.object({
+        block: z.number().describe("Number of the block"),
+        position: z.enum(["start", "end"]),
+        text: z.string(),
+      }),
+    )
+    .describe("New link lines for the host. Usually none."),
+});
+export type LinksResult = z.infer<typeof linksResultSchema>;

@@ -1,5 +1,11 @@
 import type { Draft, RewriteResult } from "@/lib/script/draft";
-import { type Block, createId, type Episode, type Line } from "./episode";
+import {
+  type Block,
+  createId,
+  type Episode,
+  getOrder,
+  type Line,
+} from "./episode";
 
 const MIN_SOUND_SECONDS = 2;
 const MAX_SOUND_SECONDS = 30;
@@ -7,7 +13,12 @@ const MAX_SOUND_SECONDS = 30;
 const toLines = (lines: RewriteResult["lines"]): Line[] =>
   lines
     .filter((line) => line.text.trim())
-    .map((line) => ({ ...line, text: line.text.trim(), id: createId() }));
+    .map(({ speaker, text, link }) => ({
+      id: createId(),
+      speaker,
+      text: text.trim(),
+      ...(link && { link }),
+    }));
 
 function toBlock(draft: Draft["blocks"][number]): Block | null {
   const { kind, name, sound, seconds } = draft;
@@ -33,7 +44,7 @@ function toBlock(draft: Draft["blocks"][number]): Block | null {
 export function fromDraft({
   title,
   blocks,
-}: Draft): Pick<Episode, "title" | "items"> {
+}: Draft): Pick<Episode, "title" | "items" | "linkedOrder"> {
   const items: Episode["items"] = [];
   let openSet = "";
   for (const draft of blocks) {
@@ -51,7 +62,11 @@ export function fromDraft({
     openSet = set;
   }
   if (items.length === 0) throw new Error("The script came back empty.");
-  return { title: title.trim() || "Untitled episode", items };
+  return {
+    title: title.trim() || "Untitled episode",
+    items,
+    linkedOrder: getOrder(items),
+  };
 }
 
 /** What a rewrite changes in a block: only its lines or sound description. */

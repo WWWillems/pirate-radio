@@ -9,10 +9,28 @@ import { useWriter } from "./use-writer";
 type Props = {
   block: Block;
   episodeTitle: string;
+  previous: Block | undefined;
+  next: Block | undefined;
   onRewritten: (changes: Partial<Block>) => void;
 };
 
-export function RewriteForm({ block, episodeTitle, onRewritten }: Props) {
+const MAX_CONTEXT = 2000;
+
+/** A neighbouring block as text, for the writer to connect to. */
+function describe(block: Block | undefined): string {
+  if (!block) return "";
+  return block.type === "sound"
+    ? `music (${block.prompt.slice(0, 200)})`
+    : block.lines.map(({ speaker, text }) => `${speaker}: ${text}`).join("\n");
+}
+
+export function RewriteForm({
+  block,
+  episodeTitle,
+  previous,
+  next,
+  onRewritten,
+}: Props) {
   const [instruction, setInstruction] = useState("");
   const { busy, error, run, cancel } = useWriter();
 
@@ -28,12 +46,15 @@ export function RewriteForm({ block, episodeTitle, onRewritten }: Props) {
           block.type === "sound"
             ? { lines: [], sound: block.prompt }
             : {
-                lines: block.lines.map(({ speaker, text }) => ({
+                lines: block.lines.map(({ speaker, text, link = false }) => ({
                   speaker,
                   text,
+                  link,
                 })),
                 sound: "",
               },
+        before: describe(previous).slice(-MAX_CONTEXT),
+        after: describe(next).slice(0, MAX_CONTEXT),
       };
       const result = await post(
         "/api/script/rewrite",

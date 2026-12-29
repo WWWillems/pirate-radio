@@ -5,6 +5,7 @@ import type { ClipRequest, ClipResult } from "./clip-request";
 import { ffmpeg, getDuration } from "./ffmpeg";
 import { enhanceMusicPrompt, generateMusic } from "./music";
 import { generateSpeech, SPEECH_MODEL } from "./speech";
+import { MUSIC_LEAD, MUSIC_TAIL } from "./transitions";
 
 // Kept apart from temp_audio, which the orchestrate route empties.
 const CACHE_DIR = path.join(
@@ -13,7 +14,6 @@ const CACHE_DIR = path.join(
 );
 
 const PAUSE_AFTER_LINE = 0.35;
-const FADE_OUT = 0.6;
 
 const hash = (...parts: unknown[]) =>
   createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -110,18 +110,15 @@ export async function getClip(request: ClipRequest): Promise<ClipResult> {
   // Cached before trimming, so changing the length reuses the same music.
   const key = hash("sound", prompt);
   const source = getSourcePath(key);
-  const id = hash(key, seconds, FADE_OUT);
+  // Longer than its turn, so the mix can run it under the voices around it.
+  const length = MUSIC_LEAD + seconds + MUSIC_TAIL;
+  const id = hash(key, "mix", length);
   await ensureFile(getClipPath(id), async (output) => {
     await ensureFile(source, async (temporary) =>
       fs.writeFile(temporary, await generateSound(prompt)),
     );
-    const length = Math.min(seconds, await getDuration(source));
-    const fadeStart = Math.max(0, length - FADE_OUT);
-    await toClip(
-      source,
-      `atrim=0:${length},loudnorm=I=-18:TP=-1.5,afade=t=out:st=${fadeStart}:d=${FADE_OUT}`,
-      output,
-    );
+    await toClip(source, `atrim=0:${length},loudnorm=I=-18:TP=-1.5`, output);
   });
-  return { id, seconds: await getDuration(getClipPath(id)) };
+  const available = (await getDuration(getClipPath(id))) - MUSIC_LEAD;
+  return { id, seconds: Math.min(seconds, available) };
 }

@@ -761,6 +761,7 @@
 
 .speaker {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   font-size: 13px;
   font-weight: 600;
@@ -822,6 +823,12 @@
 .sound input {
   flex: 0 1 200px;
   accent-color: #ff9a8a;
+}
+
+.speaker span {
+  margin: 0 auto 0 10px;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .addLine {

@@ -33,4 +33,14 @@ export const clipResultSchema = z.object({
   id: clipIdSchema,
   seconds: z.number(),
 });
+/** A clip in playing order. */
+export const episodeClipSchema = z.object({
+  id: clipIdSchema,
+  type: z.enum(["speech", "sound"]),
+  seconds: z.number().positive().max(1800),
+  /** The first clip of its block. */
+  startsBlock: z.boolean(),
+});
+export type EpisodeClip = z.infer<typeof episodeClipSchema>;
+
 export type ClipResult = z.infer<typeof clipResultSchema>;

@@ -4,6 +4,7 @@ import {
   type ClipRequest,
   type ClipResult,
   clipResultSchema,
+  type EpisodeClip,
 } from "@/lib/audio/clip-request";
 import { type Episode, getBlocks, getClips, type Measure } from "./episode";
 import { post } from "./post";
@@ -36,10 +37,11 @@ export function useRender({ title, items, voices }: Episode) {
   const clips = useMemo(
     () =>
       getBlocks(items).flatMap((block) =>
-        getClips(block, voices).map((request) => ({
+        getClips(block, voices).map((request, index) => ({
           key: getKey(request),
           request,
           blockId: block.id,
+          startsBlock: index === 0,
         })),
       ),
     [items, voices],
@@ -109,7 +111,10 @@ export function useRender({ title, items, voices }: Episode) {
         "/api/render/episode",
         {
           title,
-          clipIds: clips.map((clip) => (made.get(clip.key) as ClipResult).id),
+          clips: clips.map(({ key, request, startsBlock }): EpisodeClip => {
+            const { id, seconds } = made.get(key) as ClipResult;
+            return { id, seconds, type: request.type, startsBlock };
+          }),
         },
         episodeResultSchema,
         signal,

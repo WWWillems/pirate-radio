@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import styles from "./builder.module.css";
 import {
   cloneItem,
   findItem,
   formatTime,
   getInsertTarget,
-  getSeconds,
   getStepTarget,
+  getTimes,
   type Item,
   insertItem,
   isEstimate,
@@ -26,6 +26,7 @@ import { STARTERS } from "./templates";
 import { Timeline } from "./timeline";
 import { useBlockDrag } from "./use-block-drag";
 import { useEpisodeEditor } from "./use-episode-editor";
+import { useLinks } from "./use-links";
 import { useRender } from "./use-render";
 import { useResearch } from "./use-research";
 import { VoicePicker } from "./voice-picker";
@@ -37,6 +38,13 @@ export function EpisodeBuilder() {
   const { items } = episode;
   const render = useRender(episode);
   const desk = useResearch();
+  const links = useLinks(episode, editor.amend);
+  const [renderQueued, setRenderQueued] = useState(false);
+  useEffect(() => {
+    if (!renderQueued || !links.settled) return;
+    setRenderQueued(false);
+    render.start();
+  }, [renderQueued, links.settled, render]);
   const { measure } = render;
   // Small screens show one panel at a time.
   const [panel, setPanel] = useState<"timeline" | "script">("timeline");
@@ -96,7 +104,7 @@ export function EpisodeBuilder() {
     });
   };
 
-  const total = items.reduce((sum, item) => sum + getSeconds(item, measure), 0);
+  const { total } = getTimes(items, measure);
   const estimated = items.some((item) => isEstimate(item, measure));
 
   return (
@@ -119,6 +127,9 @@ export function EpisodeBuilder() {
         <span className={styles.total}>
           {estimated && "about "}
           {formatTime(total)}
+        </span>
+        <span role="status" className={styles.total}>
+          {links.updating && "Updating links…"}
         </span>
         {(["host", "guest"] as const).map((speaker) => (
           <VoicePicker
@@ -160,6 +171,7 @@ export function EpisodeBuilder() {
                 ...current,
                 title: "Untitled episode",
                 items: [],
+                linkedOrder: null,
               }),
               select: null,
             })
@@ -170,13 +182,30 @@ export function EpisodeBuilder() {
         <button
           type="button"
           className={styles.primary}
-          disabled={!render.canRender}
-          onClick={render.start}
+          disabled={!render.canRender || renderQueued}
+          // Links are finished first, so they are right in the audio.
+          onClick={() => {
+            links.hurry();
+            setRenderQueued(true);
+          }}
         >
           Render episode
         </button>
       </header>
       <RenderBar render={render} onShowBlock={select} />
+      {links.error && (
+        <div className={styles.renderBar} data-status="failed">
+          <span role="alert">
+            Some links between blocks may not match the new order. {links.error}
+          </span>
+          <button type="button" onClick={links.retry}>
+            Try again
+          </button>
+          <button type="button" onClick={links.accept}>
+            Leave them
+          </button>
+        </div>
+      )}
       {!editor.saved && (
         <p className={styles.warning} role="alert">
           This browser isn't saving your changes. Free up storage or leave
@@ -229,7 +258,11 @@ export function EpisodeBuilder() {
                     onClick={() => {
                       const starter = create();
                       change({
-                        update: (current) => ({ ...current, ...starter }),
+                        update: (current) => ({
+                          ...current,
+                          ...starter,
+                          linkedOrder: null,
+                        }),
                         select: starter.items[0].id,
                       });
                     }}
@@ -248,6 +281,20 @@ export function EpisodeBuilder() {
             onSelect={select}
             onUpdate={(id, update, key) =>
               changeItems((current) => updateItem(current, id, update), { key })
+            }
+            onRewritten={(id, changes) =>
+              change({
+                update: (current) => ({
+                  ...current,
+                  items: updateItem(
+                    current.items,
+                    id,
+                    (item) => ({ ...item, ...changes }) as Item,
+                  ),
+                  // Links elsewhere may point at what was just rewritten.
+                  linkedOrder: current.linkedOrder === null ? null : "",
+                }),
+              })
             }
             canMove={(id, direction) =>
               getStepTarget(items, id, direction) !== null

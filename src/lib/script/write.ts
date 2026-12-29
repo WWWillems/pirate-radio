@@ -1,6 +1,6 @@
 import { google } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
-import { DIRECTION_RULES } from "./direction";
+import { DIRECTION_RULES, LINK_RULES } from "./direction";
 import {
   type Draft,
   draftSchema,
@@ -22,7 +22,7 @@ HOW IT SHOULD SOUND:
 - Like two people talking, not reading: contractions, short sentences, the odd "you know" or unfinished thought.
 - Each line answers or builds on the one before. Keep most lines to one to three sentences.
 - Be specific. One vivid detail or story beats three general statements.
-- Do not invent facts, quotes, statistics or news. If you are unsure of something, leave it out. The guest is a fictional character: never use the name of a real, living person.
+- Do not invent facts, quotes, statistics or news. If you are unsure of something, leave it out. The guest is a fictional character: never use the name of a real, living person. The station has no known frequency, so never mention one.
 
 ${DIRECTION_RULES}`;
 
@@ -73,9 +73,9 @@ export async function writeScript(
   const { output } = await generateText({
     model: google(SCRIPT_MODEL),
     output: Output.object({ schema: draftSchema }),
-    instructions: `${STYLE}\n\n${BLOCKS}`,
+    instructions: `${STYLE}\n\n${BLOCKS}\n\n${LINK_RULES}\nMark these lines with "link": true, and keep them apart from the content: a block must still make sense without them. All other lines have "link": false.`,
     prompt: `Write a complete episode of about ${minutes} minutes, so about ${minutes * WORDS_PER_MINUTE} spoken words in total.
-${minutes <= 3 ? "It is short: leave out the commercial and keep the interview to two talk blocks." : "Include a weather block and one commercial."}
+${minutes <= 3 ? "It is short: leave out the commercial and keep the interview to two talk blocks. Use only a teaser and a callback, plus a reset if there is a break." : "Include a weather block and one commercial. Give each break a hook before it and a reset after it, and mention the station two or three times in all."}
 
 What the episode is about:
 ${topic}
@@ -88,7 +88,15 @@ ${await describeToday()}`,
 }
 
 export async function rewriteBlock(
-  { instruction, episodeTitle, name, kind, content }: RewriteRequest,
+  {
+    instruction,
+    episodeTitle,
+    name,
+    kind,
+    content,
+    before,
+    after,
+  }: RewriteRequest,
   abortSignal: AbortSignal,
 ): Promise<RewriteResult> {
   const { output } = await generateText({
@@ -98,13 +106,17 @@ export async function rewriteBlock(
     prompt: `Rewrite one block of the episode "${episodeTitle}". Follow the instruction and keep everything it does not ask to change. ${
       kind === "sound"
         ? 'This is a sound block: return a new "sound" description and no lines. Instrumental only, no artists or existing songs.'
-        : `This is a spoken block: return new lines and an empty "sound". ${kind === "talk" ? "" : "Only the host speaks."}`
+        : `This is a spoken block: return new lines and an empty "sound". ${kind === "talk" ? "" : "Only the host speaks."} Lines with "link": true connect it to the blocks around it. Keep them marked, and make sure they still fit.`
     }
 
 Instruction: ${instruction}
 
 The block "${name}" (${kind}) as it is now:
-${JSON.stringify(content)}`,
+${JSON.stringify(content)}
+
+Only for context, so that it still connects and repeats nothing. Do not return these.
+Just before it: ${before || "nothing, the episode starts here"}
+Just after it: ${after || "nothing, the episode ends here"}`,
     maxRetries: 3,
     abortSignal,
   });

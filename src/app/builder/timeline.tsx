@@ -4,7 +4,7 @@ import {
   type Block,
   formatTime,
   getSeconds,
-  getStartTimes,
+  getTimes,
   type Item,
   type Measure,
 } from "./episode";
@@ -62,7 +62,7 @@ export function Timeline({
   children,
 }: Props) {
   useReveal(containerRef, selectedId && `[data-item="${selectedId}"]`, items);
-  const starts = getStartTimes(items, measure);
+  const { starts } = getTimes(items, measure);
   const draggedId = drag && !drag.isNew ? drag.item.id : null;
 
   /** Entries plus the drop slot, whose index ignores the dragged entry. */

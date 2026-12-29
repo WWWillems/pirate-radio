@@ -1,11 +1,14 @@
 import { z } from "zod";
 import type { ClipRequest } from "@/lib/audio/clip-request";
+import { BLOCK_PAUSE } from "@/lib/audio/transitions";
 import { type Voice, voiceSchema } from "@/lib/audio/voices";
 
 const lineSchema = z.object({
   id: z.string(),
   speaker: z.enum(["host", "guest"]),
   text: z.string(),
+  /** Connects blocks, and is updated when the running order changes. */
+  link: z.boolean().optional(),
 });
 
 const speechSchema = z.object({
@@ -54,6 +57,11 @@ export const episodeSchema = z.object({
     })
     .default(DEFAULT_VOICES),
   items: z.array(itemSchema),
+  /**
+   * The running order that the link lines were written for. Null when the
+   * episode was put together by hand and has no links to look after.
+   */
+  linkedOrder: z.string().nullable().default(null),
 });
 
 export type Line = z.infer<typeof lineSchema>;
@@ -85,7 +93,10 @@ export function cloneItem(item: Item): Item {
     return {
       ...item,
       id: createId(),
-      lines: item.lines.map((line) => ({ ...line, id: createId() })),
+      // Links only make sense where they were written.
+      lines: item.lines
+        .filter((line) => !line.link)
+        .map((line) => ({ ...line, id: createId() })),
     };
   }
   return { ...item, id: createId() };
@@ -111,6 +122,12 @@ export function getClips(
 
 export const getBlocks = (items: Item[]): Block[] =>
   items.flatMap((item) => (item.type === "group" ? item.blocks : [item]));
+
+/** Identifies the order in which blocks play. */
+export const getOrder = (items: Item[]): string =>
+  getBlocks(items)
+    .map((block) => block.id)
+    .join(" ");
 
 /** Real length of a block's audio, or null while it has not been made. */
 export type Measure = (block: Block) => number | null;
@@ -146,21 +163,26 @@ export function formatTime(exact: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-/** Start time of every item, keyed by id. */
-export function getStartTimes(
-  items: Item[],
-  measure: Measure,
-): Map<string, number> {
+/** Start time of every item, keyed by id, and the length of the episode. */
+export function getTimes(items: Item[], measure: Measure) {
   const starts = new Map<string, number>();
   let time = 0;
+  let previous: Block["type"] | null = null;
   for (const item of items) {
-    starts.set(item.id, time);
-    for (const block of item.type === "group" ? item.blocks : [item]) {
+    for (const block of getBlocks([item])) {
+      const seconds = getSeconds(block, measure);
+      if (seconds > 0) {
+        if (previous === "speech" && block.type === "speech") {
+          time += BLOCK_PAUSE;
+        }
+        previous = block.type;
+      }
+      if (!starts.has(item.id)) starts.set(item.id, time);
       starts.set(block.id, time);
-      time += getSeconds(block, measure);
+      time += seconds;
     }
   }
-  return starts;
+  return { starts, total: time };
 }
 
 export function findItem(items: Item[], id: string | null) {
